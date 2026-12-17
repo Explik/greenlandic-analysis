@@ -38,8 +38,9 @@ st.caption(
     "morpheme). Each stage branches sideways into alternative words that swap one ending "
     "(dashed arrows), e.g. subject 1st person → 3rd person. The word's other readings are "
     "drawn too: each word appears once, so overlapping readings share nodes, and words only "
-    "other readings reach are green, to the right. Drag to pan, scroll to zoom, "
-    "hover a word for its analysis and translation."
+    "other readings reach are green, to the right, with alternatives of their own. Each card "
+    "shows the Greenlandic word on top and its translation below. Drag to pan, scroll to "
+    "zoom, hover a word for its analysis."
 )
 
 load_fst_or_stop()
@@ -96,7 +97,7 @@ numbers = [i + 1 for i in [idx] + (other_idx if show_readings else [])]
 
 with st.spinner("Generating alternatives …"):
     graph = build_graph(stages, fst, slots, branch_final_only=final_only, word=word,
-                        other_readings=other_stages, reading_numbers=numbers)
+                        other_readings=other_stages)
 
 # --------------------------------------------------------------------------
 # Tooltips: analysis, grammar, translation
@@ -107,14 +108,7 @@ by_id: dict[str, object] = {}
 for spine in [stages, *other_stages]:
     for s in spine:
         by_id.setdefault(word_key(s.surface), s)
-grammar: dict[str, str] = {}
-for n in graph.nodes:
-    if n.id in by_id:
-        grammar[n.id] = describe(by_id[n.id].added)
-for e in graph.edges:
-    if e.kind == "replace" and e.dst not in grammar:
-        new = e.label.split(" → ")[-1]
-        grammar[e.dst] = f"{SLOTS[e.slot][0]} {e.label} ({T.gloss(new) or new})"
+grammar = {n.id: describe(by_id[n.id].added) for n in graph.nodes if n.id in by_id}
 
 texts = [by_id[n.id].translatable if n.id in by_id else n.surface for n in graph.nodes]
 translations, message = translations_for(texts, target)
@@ -126,7 +120,10 @@ for i, n in enumerate(graph.nodes):
     lines = [n.surface, *(n.analyses or [n.analysis])]
     if n.readings:
         lines.append(readings_label([numbers[r] for r in n.readings]))
-    if grammar.get(n.id):
+    if n.kind == "alt":
+        new = n.change.split(" → ")[-1]
+        lines.append(f"{n.change} ({T.gloss(new) or new})")
+    elif grammar.get(n.id):
         lines.append(grammar[n.id])
     if translations:
         source = texts[i]
@@ -134,11 +131,19 @@ for i, n in enumerate(graph.nodes):
         lines.append(f"{TARGETS[target]}: {translations[i]}{via}")
     tooltips[n.id] = "\n".join(lines)
 
+# bottom half of each card: the translation, or without Google Translate the
+# swap that made an alternative / what a stage adds
+if translations:
+    subtitles = dict(zip((n.id for n in graph.nodes), translations))
+else:
+    subtitles = {n.id: n.change if n.kind == "alt" else grammar.get(n.id, "") for n in graph.nodes}
+
 n_alt = sum(n.kind == "alt" for n in graph.nodes)
 n_spines = 1 + len(other_stages)
 st.caption(f"{n_spines} reading{'s' if n_spines > 1 else ''} · "
            f"{sum(bool(n.readings) for n in graph.nodes)} distinct stages · {n_alt} alternatives")
-components.html(to_pyvis_html(graph, tooltips, height=GRAPH_HEIGHT), height=GRAPH_HEIGHT)
+components.html(to_pyvis_html(graph, tooltips, height=GRAPH_HEIGHT, subtitles=subtitles),
+                height=GRAPH_HEIGHT)
 
 # --------------------------------------------------------------------------
 # Table of alternatives

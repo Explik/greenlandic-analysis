@@ -3,7 +3,23 @@ import pytest
 
 from kal.breakdown import Stage, breakdown
 from kal.fst import ANALYSER_PATH, KalFST
-from kal.graph import COL_W, DROP, ROW_H, add_label, readings_label, alternatives, build_graph, filled_slots, to_pyvis_html
+from kal.graph import (ALT_W, DROP, ROW_H, SPINE_W, add_label, alternatives, build_graph, card_svg,
+                       card_width, filled_slots, readings_label, to_pyvis_html)
+
+
+def width(n, widths=None):
+    return (widths or {}).get(n.id, ALT_W if n.kind == "alt" else SPINE_W)
+
+
+def assert_no_overlap(g, widths=None):
+    """Nodes on the same line never overlap horizontally."""
+    lines = {}
+    for n in g.nodes:
+        lines.setdefault(n.y, []).append(n)
+    for ns in lines.values():
+        ns.sort(key=lambda n: n.x)
+        for a, b in zip(ns, ns[1:]):
+            assert a.x + width(a, widths) / 2 <= b.x - width(b, widths) / 2, (a.surface, b.surface)
 
 needs_models = pytest.mark.skipif(not ANALYSER_PATH.exists(), reason="models not downloaded")
 
@@ -80,8 +96,9 @@ def test_layout_spine_vertical_alternatives_horizontal(teach_graph):
     for e in g.edges:
         if e.kind == "replace":
             dst = g.node(e.dst)
-            assert dst.x != 0 and dst.x % COL_W == 0
-            assert dst.y == rows[e.src] + DROP
+            assert dst.x != 0 and dst.y == rows[e.src] + DROP
+    assert {n.x > 0 for n in g.nodes if n.kind == "alt"} == {True, False}   # both sides
+    assert_no_overlap(g)
 
 
 # -- no models needed -----------------------------------------------------------
@@ -101,12 +118,25 @@ def test_fake_graph_and_html():
     stages = [Stage("word", "illu", "illu+N+Abs+Sg", ["illu", "N", "Abs", "Sg"])]
     g = build_graph(stages, FakeFST(), ["number", "case"])
     assert sorted(n.surface for n in g.nodes) == ["illu", "illumi", "illut"]
-    xs = sorted(n.x for n in g.nodes)
-    assert xs == [-COL_W, 0, COL_W]
-    html = to_pyvis_html(g, {"illu": "house"})
-    for n in g.nodes:
-        assert n.surface in html
-    assert ("Sg → Pl" in html or "Sg \\u2192 Pl" in html) and "house" in html
+    left, spine, right = sorted(g.nodes, key=lambda n: n.x)
+    assert spine.x == 0 and left.x < 0 < right.x
+    subtitles = {"illu": "house", "illut": "houses"}
+    html = to_pyvis_html(g, {"illu": "a tooltip"}, subtitles=subtitles)
+    assert html.count("data:image/svg+xml;base64,") == 3 and "a tooltip" in html
+    # the real card widths are used for the layout
+    widths = {n.id: card_width(n, subtitles.get(n.id, "")) for n in g.nodes}
+    assert_no_overlap(g, widths)
+
+
+def test_card_has_word_on_top_and_translation_below():
+    from kal.graph import Node
+    n = Node("ilinniartippassi", "Ilinniartippassi", "a", "word", 0)
+    svg = card_svg(n, "I teach you & more", card_width(n, "I teach you & more"))
+    top = svg.index(">Ilinniartippassi</text>")
+    bottom = svg.index(">I teach you &amp; more</text>")
+    assert top < bottom
+    long = card_svg(n, "x" * 300, card_width(n, "x" * 300))
+    assert "…" in long and "x" * 300 not in long
 
 
 @needs_models
@@ -129,12 +159,17 @@ def test_readings_overlap(fst):
     step = g.edge("ilinniartip-", "ilinniartippassi")
     assert step and "+Ind+1Pl+2PlO" in step.label and "+Ind+1Sg+2PlO" in step.label
 
-    # words only other readings reach sit in columns right of the main spine and its alternatives
-    main_right = max(n.x for n in g.nodes if n.column == 0)
+    # words only other readings reach sit in columns right of the main spine and its
+    # alternatives, and have alternatives of their own
+    main_right = max(n.x + width(n) / 2 for n in g.nodes if n.column == 0)
     others = [n for n in g.nodes if n.column > 0]
-    assert others and all(n.x > main_right and 0 not in n.readings for n in others)
-    assert all(n.y == n.row * ROW_H for n in others)
-    assert g.headers[0][0] == f"Readings 1–{len(spines)}"
+    assert others and all(n.x - width(n) / 2 > main_right for n in others)
+    assert all(0 not in n.readings for n in others if n.kind != "alt")
+    assert all(n.y == n.row * ROW_H for n in others if n.kind != "alt")
+    other_alts = [n for n in others if n.kind == "alt"]
+    assert other_alts and all(g.node(n.source).column == n.column for n in other_alts)
+    assert any(e.src == "ilinniarpassi" and e.kind == "replace" for e in g.edges)
+    assert_no_overlap(g)
 
 
 def test_readings_label():

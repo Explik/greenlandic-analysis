@@ -42,9 +42,11 @@ SLOTS: dict[str, tuple[str, list[str]]] = {
 }
 
 ROW_H = 200      # vertical distance between spine stages
-DROP = 75        # how far a stage's row of alternatives sits below the stage
-COL_W = 210      # horizontal distance between alternatives
-SPINE_GAP = 260  # horizontal distance between the spines of different readings
+DROP = 80        # how far a stage's row of alternatives sits below the stage
+GAP = 18         # horizontal space between two alternatives
+SPINE_GAP = 70   # extra horizontal space between the columns of different readings
+SPINE_W = 220    # default node widths (the renderer measures the real ones)
+ALT_W = 180
 
 
 @dataclass
@@ -57,7 +59,8 @@ class Node:
     x: int = 0
     y: int = 0
     change: str = ""   # for alternatives: the swap that made it, e.g. "1Sg → 3Sg"
-    column: int = 0    # 0 = main spine (and its alternatives); 1, 2 … = columns to the right
+    source: str = ""   # for alternatives: id of the stage it branches from
+    column: int = 0    # 0 = main spine; 1, 2 … = columns to the right (alternatives: their stage's)
     analyses: list[str] = field(default_factory=list)  # every analysis that reached it
     readings: list[int] = field(default_factory=list)  # readings whose spine passes through it
 
@@ -89,7 +92,6 @@ class Alternative:
 class Graph:
     nodes: list[Node] = field(default_factory=list)
     edges: list[Edge] = field(default_factory=list)
-    headers: list[tuple[str, int, int]] = field(default_factory=list)  # (text, x, y)
     paths: dict[int, list[str]] = field(default_factory=dict)  # reading -> node ids, in order
 
     def node(self, node_id: str) -> Node | None:
@@ -194,19 +196,17 @@ def word_key(surface: str) -> str:
 
 def build_graph(stages: list[Stage], fst: Generator, slots: list[str],
                 branch_final_only: bool = False, word: str | None = None,
-                other_readings: list[list[Stage]] | None = None,
-                reading_numbers: list[int] | None = None) -> Graph:
+                other_readings: list[list[Stage]] | None = None) -> Graph:
     """Graph of the main breakdown ``stages`` with alternative endings.
 
     ``other_readings`` are the breakdowns of the word's other readings; they
     are drawn as spines too. Each word appears once, so spines that pass
-    through the same words overlap. Only the main spine gets alternative
-    endings.
+    through the same words overlap. Every spine's stages branch into
+    alternative endings (``branch_final_only``: only each reading's last stage).
     """
     g = Graph()
     by_key: dict[str, Node] = {}
     spines = [stages, *(other_readings or [])]
-    numbers = reading_numbers or list(range(1, len(spines) + 1))
     depth = max(len(sp) for sp in spines)
 
     def edge(src: str, dst: str, kind: str, label: str, slot: str | None = None,
@@ -221,14 +221,17 @@ def build_graph(stages: list[Stage], fst: Generator, slots: list[str],
             e.readings.append(reading)
 
     # 1. spines (bottom-aligned: every reading ends on the last row)
+    columns: dict[int, int] = {}      # reading -> column of the words it adds
     for r, spine in enumerate(spines):
         prev = None
         for i, s in enumerate(spine):
             key = word_key(s.surface)
             n = by_key.get(key)
             if n is None:
+                if r not in columns:
+                    columns[r] = len(columns)
                 n = Node(key, s.surface, s.analysis, s.kind, depth - len(spine) + i,
-                         column=0 if r == 0 else -1)
+                         column=columns[r])
                 by_key[key] = n
                 g.nodes.append(n)
             if s.analysis not in n.analyses:
@@ -241,117 +244,167 @@ def build_graph(stages: list[Stage], fst: Generator, slots: list[str],
                 g.paths[r].append(key)
             prev = key
 
-    # 2. alternative endings of the main spine
-    for i, s in enumerate(stages):
-        if s.kind == "stem" or (branch_final_only and i != len(stages) - 1):
-            continue
-        src = by_key[word_key(s.surface)]
-        for alt in alternatives(s.analysis, fst, slots, match_case=word):
-            key = word_key(alt.surface)
-            if key == src.id:
+    # 2. alternative endings of every spine (main reading first)
+    for spine in spines:
+        for i, s in enumerate(spine):
+            if s.kind == "stem" or (branch_final_only and i != len(spine) - 1):
                 continue
-            n = by_key.get(key)
-            if n is None:
-                n = Node(key, alt.surface, alt.analysis, "alt", src.row, change=alt.label)
-                by_key[key] = n
-                g.nodes.append(n)
-            if alt.analysis not in n.analyses:
-                n.analyses.append(alt.analysis)
-            edge(src.id, key, "replace", alt.label, alt.slot)
+            src = by_key[word_key(s.surface)]
+            for alt in alternatives(s.analysis, fst, slots, match_case=word):
+                key = word_key(alt.surface)
+                if key == src.id:
+                    continue
+                n = by_key.get(key)
+                if n is None:
+                    n = Node(key, alt.surface, alt.analysis, "alt", src.row, column=src.column,
+                             change=alt.label, source=src.id)
+                    by_key[key] = n
+                    g.nodes.append(n)
+                if alt.analysis not in n.analyses:
+                    n.analyses.append(alt.analysis)
+                edge(src.id, key, "replace", alt.label, alt.slot)
 
-    # 3. positions
-    rows: dict[int, list[Node]] = {}
-    for n in g.nodes:
-        if n.kind == "alt":
-            rows.setdefault(n.row, []).append(n)
-        elif n.column == 0:
-            n.x, n.y = 0, n.row * ROW_H
-    for row, alts in rows.items():
-        # first half to the right of the spine, the rest to the left, so that
-        # alternatives of the same slot stay next to each other
-        right = (len(alts) + 1) // 2
-        for k, n in enumerate(alts):
-            n.x = (k + 1) * COL_W if k < right else -(k - right + 1) * COL_W
-            n.y = row * ROW_H + DROP
-    # words only other readings reach: one column per reading that adds any
-    x = max((n.x for n in g.nodes if n.column == 0), default=0)
-    columns: dict[int, int] = {}
-    for n in g.nodes:
-        if n.column == -1:
-            r = n.readings[0]
-            if r not in columns:
-                columns[r] = len(columns) + 1
-            n.column = columns[r]
-    for c in range(1, len(columns) + 1):
-        x += SPINE_GAP
-        for n in g.nodes:
-            if n.column == c:
-                n.x, n.y = x, n.row * ROW_H
-
-    # 4. column headers: the readings whose spines pass through the column
-    for c in range(len(columns) + 1):
-        col = [n for n in g.nodes if n.column == c and n.readings]
-        if not col:
-            continue
-        rs = sorted({numbers[r] for n in col for r in n.readings})
-        g.headers.append((readings_label(rs),
-                          col[0].x, min(n.y for n in col) - int(ROW_H * 0.45)))
+    layout(g)
     return g
+
+
+def layout(g: Graph, widths: dict[str, float] | None = None) -> None:
+    """Place the nodes; ``widths`` (by node id) defaults to SPINE_W / ALT_W.
+
+    Each column is a vertical spine with its alternatives in rows just below
+    the stages. The main column's alternatives go on both sides of it; the
+    other columns', to their right only, so columns never overlap.
+    """
+    widths = widths or {}
+
+    def w(n: Node) -> float:
+        return widths.get(n.id, ALT_W if n.kind == "alt" else SPINE_W)
+
+    right_edge = None
+    for c in sorted({n.column for n in g.nodes}):
+        spine = [n for n in g.nodes if n.column == c and n.kind != "alt"]
+        alts = [n for n in g.nodes if n.column == c and n.kind == "alt"]
+        half = max((w(n) for n in spine), default=SPINE_W) / 2
+        x0 = 0.0 if right_edge is None else right_edge + SPINE_GAP + half
+        for n in spine:
+            n.x, n.y = round(x0), n.row * ROW_H
+        rows: dict[int, list[Node]] = {}
+        for n in alts:
+            rows.setdefault(n.row, []).append(n)
+        for row, ns in rows.items():
+            # main column: first half right of the spine, the rest left, so that
+            # alternatives of the same slot stay next to each other
+            n_right = (len(ns) + 1) // 2 if c == 0 else len(ns)
+            xr = x0 + half + GAP
+            for n in ns[:n_right]:
+                n.x, n.y = round(xr + w(n) / 2), row * ROW_H + DROP
+                xr += w(n) + GAP
+            xl = x0 - half - GAP
+            for n in ns[n_right:]:
+                n.x, n.y = round(xl - w(n) / 2), row * ROW_H + DROP
+                xl -= w(n) + GAP
+        col = spine + alts
+        right_edge = max(n.x + w(n) / 2 for n in col) if col else right_edge
 
 
 # --------------------------------------------------------------------------
 # Rendering (pyvis / vis-network)
 # --------------------------------------------------------------------------
 
-COLORS = {
-    "stem": {"background": "#e8eef7", "border": "#4a6fa5"},
-    "word": {"background": "#4a6fa5", "border": "#2d4a73"},
-    "clitic": {"background": "#6b8fc4", "border": "#2d4a73"},
-    "alt": {"background": "#f4f4f2", "border": "#9a9a94"},
+# card colours: (top fill, top text, border)
+CARD = {
+    "stem": ("#e8eef7", "#2d4a73", "#4a6fa5"),
+    "word": ("#4a6fa5", "#ffffff", "#2d4a73"),
+    "clitic": ("#6b8fc4", "#ffffff", "#2d4a73"),
+    "alt": ("#ebebe7", "#333333", "#9a9a94"),
 }
-# spines of the other readings
-OTHER_COLORS = {
-    "stem": {"background": "#eef5f0", "border": "#5a8f6a"},
-    "word": {"background": "#5a8f6a", "border": "#3b6b4a"},
-    "clitic": {"background": "#79a988", "border": "#3b6b4a"},
+OTHER_CARD = {   # words only other readings reach
+    "stem": ("#eef5f0", "#3b6b4a", "#5a8f6a"),
+    "word": ("#5a8f6a", "#ffffff", "#3b6b4a"),
+    "clitic": ("#79a988", "#ffffff", "#3b6b4a"),
 }
-OTHER_FONT_COLOR = {"stem": "#3b6b4a", "word": "#ffffff", "clitic": "#ffffff"}
-FONT = {
-    "stem": {"color": "#2d4a73", "size": 18},
-    "word": {"color": "#ffffff", "size": 18, "bold": True},
-    "clitic": {"color": "#ffffff", "size": 18},
-    "alt": {"color": "#333333", "size": 14},
-}
+TOP_H, BOTTOM_H = 30, 24
+SCALE = 3        # cards are drawn at 3x so they stay sharp when zoomed in
 
 
-def to_pyvis_html(g: Graph, tooltips: dict[str, str] | None = None, height: int = 650) -> str:
-    """Self-contained HTML (vis-network inlined) for ``st.components.v1.html``."""
+def _font(spine: bool) -> tuple[int, int]:
+    """(word font size, subtitle font size)."""
+    return (15, 12) if spine else (13, 11)
+
+
+def card_width(n: Node, subtitle: str) -> float:
+    big, small = _font(n.kind != "alt")
+    top = len(n.surface) * big * 0.62
+    bottom = min(len(subtitle) * small * 0.55, (SPINE_W if n.kind != "alt" else ALT_W) + 40)
+    return max(top, bottom, 80) + 22
+
+
+def _fit(text: str, width: float, size: int) -> str:
+    """Shorten ``text`` with an ellipsis to roughly fit ``width`` pixels."""
+    max_chars = max(int((width - 16) / (size * 0.55)), 4)
+    return text if len(text) <= max_chars else text[:max_chars - 1].rstrip() + "…"
+
+
+def card_svg(n: Node, subtitle: str, width: float) -> str:
+    """Two-part card: the Greenlandic word on top, the subtitle (translation) below."""
+    from xml.sax.saxutils import escape
+
+    fill, ink, border = (OTHER_CARD if n.column and n.kind != "alt" else CARD)[n.kind]
+    big, small = _font(n.kind != "alt")
+    w, h = round(width), TOP_H + BOTTOM_H
+    sw = 2 if n.kind != "alt" else 1
+    font = "Segoe UI, Helvetica, Arial, sans-serif"
+    bottom = escape(_fit(subtitle, width, small)) if subtitle else ""
+    return (
+        f'<svg xmlns="http://www.w3.org/2000/svg" width="{w * SCALE}" height="{h * SCALE}" '
+        f'viewBox="0 0 {w} {h}">'
+        f'<defs><clipPath id="c"><rect x="{sw/2}" y="{sw/2}" width="{w - sw}" height="{h - sw}" rx="6"/>'
+        f'</clipPath></defs>'
+        f'<g clip-path="url(#c)"><rect width="{w}" height="{h}" fill="#ffffff"/>'
+        f'<rect width="{w}" height="{TOP_H}" fill="{fill}"/></g>'
+        f'<line x1="0" y1="{TOP_H}" x2="{w}" y2="{TOP_H}" stroke="{border}" stroke-width="1"/>'
+        f'<rect x="{sw/2}" y="{sw/2}" width="{w - sw}" height="{h - sw}" rx="6" fill="none" '
+        f'stroke="{border}" stroke-width="{sw}"/>'
+        f'<text x="{w/2}" y="{TOP_H/2 + big*0.36:.1f}" text-anchor="middle" font-family="{font}" '
+        f'font-size="{big}" font-weight="{700 if n.kind != "alt" else 600}" fill="{ink}">'
+        f'{escape(n.surface)}</text>'
+        f'<text x="{w/2}" y="{TOP_H + BOTTOM_H/2 + small*0.36:.1f}" text-anchor="middle" '
+        f'font-family="{font}" font-size="{small}" font-style="italic" fill="#555555">{bottom}</text>'
+        f'</svg>'
+    )
+
+
+def to_pyvis_html(g: Graph, tooltips: dict[str, str] | None = None, height: int = 650,
+                  subtitles: dict[str, str] | None = None) -> str:
+    """Self-contained HTML (vis-network inlined) for ``st.components.v1.html``.
+
+    Nodes are two-part cards: the word on top and ``subtitles[id]`` (e.g. its
+    translation) below. The layout is redone with the cards' real widths.
+    """
+    import base64
+
     from pyvis.network import Network
 
     tooltips = tooltips or {}
+    subtitles = subtitles or {}
+    widths = {n.id: card_width(n, subtitles.get(n.id, "")) for n in g.nodes}
+    layout(g, widths)
+
     net = Network(height=f"{height - 20}px", width="100%", directed=True, cdn_resources="in_line")
     for n in g.nodes:
-        spine = n.kind != "alt"
-        label = n.surface if spine else f"{n.surface}\n<i>{n.change}</i>"
+        svg = card_svg(n, subtitles.get(n.id, ""), widths[n.id])
         net.add_node(
             n.id,
-            label=label,
+            label=" ",
             title=tooltips.get(n.id, n.analysis),
-            shape="box",
+            shape="image",
+            image="data:image/svg+xml;base64," + base64.b64encode(svg.encode("utf8")).decode(),
+            size=(TOP_H + BOTTOM_H) / 2,
             x=n.x,
             y=n.y,
             physics=False,
-            color=OTHER_COLORS[n.kind] if spine and n.column else COLORS[n.kind],
-            font={**FONT[n.kind], "multi": "html",
-                  **({"color": OTHER_FONT_COLOR[n.kind]} if spine and n.column else {}),
-                  "ital": {"size": 11, "color": "#777777", "mod": ""}},
-            margin=12 if spine else 7,
-            borderWidth=2 if spine else 1,
-            widthConstraint={"maximum": COL_W - 16},
+            shapeProperties={"interpolation": True},
         )
-    for k, (text, x, y) in enumerate(g.headers):
-        net.add_node(f"header:{k}", label=f"<b>{text}</b>", shape="text", x=x, y=y,
-                     physics=False, font={"multi": "html", "size": 15, "color": "#555555"})
     for e in g.edges:
         if e.kind == "add":
             ink = "#2d4a73" if 0 in e.readings else "#3b6b4a"

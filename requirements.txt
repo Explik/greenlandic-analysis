@@ -6,4 +6,5 @@ python-dotenv>=1.0
 google-auth>=2.20
 pandas>=2.0
 pyvis>=0.3
+networkx>=3.0
 pytest>=8

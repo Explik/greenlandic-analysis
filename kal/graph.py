@@ -20,6 +20,13 @@ The layout puts the main spine in a vertical column and each stage's
 alternatives in a horizontal row just below it, on both sides of the spine.
 Words only other readings reach go in columns to the right. Rows are aligned
 from the bottom, so the readings' spines all end on the row of the word.
+
+Variations are linked to each other too ("link" edges): every variation is
+mutated once more, and where that gives a word already in the graph the two
+are joined, e.g. ilinniartippaasi ── 3Sg → 1Pl ── ilinniartipparsi. These
+links mostly join sibling variations, which the columns cannot draw cleanly,
+so the map can also be drawn free-form (force-directed) with the start and
+end of each reading pinned and marked.
 """
 from __future__ import annotations
 
@@ -69,7 +76,8 @@ class Node:
 class Edge:
     src: str
     dst: str
-    kind: str          # "add" (spine step) | "replace" (swap an ending) | "chain" (step between variations)
+    kind: str          # "add" (spine step) | "replace" (swap an ending) |
+                       # "chain" (step between variations) | "link" (swap between variations)
     label: str
     slot: str | None = None
     readings: list[int] = field(default_factory=list)  # for "add": readings taking this step
@@ -108,6 +116,17 @@ class Graph:
     def path(self, reading: int) -> list[Node]:
         """The nodes one reading's spine passes through, in order."""
         return [self.node(k) for k in self.paths.get(reading, [])]
+
+    @property
+    def starts(self) -> list[str]:
+        """Ids of the nodes the readings start from (minus those that are also ends)."""
+        ends = set(self.ends)
+        return list(dict.fromkeys(p[0] for p in self.paths.values() if p and p[0] not in ends))
+
+    @property
+    def ends(self) -> list[str]:
+        """Ids of the nodes the readings end in (normally just the word)."""
+        return list(dict.fromkeys(p[-1] for p in self.paths.values() if p))
 
 
 # --------------------------------------------------------------------------
@@ -197,7 +216,7 @@ def word_key(surface: str) -> str:
 def build_graph(stages: list[Stage], fst: Generator, slots: list[str],
                 branch_final_only: bool = False, word: str | None = None,
                 other_readings: list[list[Stage]] | None = None,
-                link_variations: bool = True) -> Graph:
+                link_variations: bool = True, link_mutations: bool = False) -> Graph:
     """Graph of the main breakdown ``stages`` with alternative endings.
 
     ``other_readings`` are the breakdowns of the word's other readings; they
@@ -209,6 +228,10 @@ def build_graph(stages: list[Stage], fst: Generator, slots: list[str],
     step of its breakdown joins two words already in the graph, starting from
     a variation, a "chain" edge is added: Ilinniartippaasi +SSA →
     Ilinniartissavaasi +LU → Ilinniartissavaasilu form a path of their own.
+
+    With ``link_mutations`` each variation is mutated once more (one more
+    swap in ``slots``); where that gives a word already in the graph, and the
+    two are not joined yet, an undirected "link" edge joins them.
     """
     g = Graph()
     by_key: dict[str, Node] = {}
@@ -282,6 +305,17 @@ def build_graph(stages: list[Stage], fst: Generator, slots: list[str],
                     if g.edge(src.id, dst.id) is None:
                         edge(src.id, dst.id, "chain", add_label(b.added))
 
+    # 4. links between variations: mutations of the mutations that exist already
+    if link_mutations:
+        for n in [n for n in g.nodes if n.kind == "alt"]:
+            for analysis in list(n.analyses):
+                for alt in alternatives(analysis, fst, slots, match_case=word):
+                    key = word_key(alt.surface)
+                    if key == n.id or key not in by_key:
+                        continue
+                    if g.edge(n.id, key) is None and g.edge(key, n.id) is None:
+                        edge(n.id, key, "link", alt.label, alt.slot)
+
     layout(g)
     return g
 
@@ -352,6 +386,96 @@ def layout(g: Graph, widths: dict[str, float] | None = None) -> None:
         right_edge = max(n.x + w(n) / 2 for n in col) if col else right_edge
 
 
+# spring strength of each edge kind in the free-form layout
+FREE_WEIGHTS = {"add": 1.0, "chain": 0.8, "replace": 0.6, "link": 0.15}
+FREE_K = 230     # free-form: ideal distance between nodes
+CARD_H = 54      # card height (TOP_H + BOTTOM_H) used for overlap checks
+PAD = 14         # free-form: minimum space between two cards
+
+
+def free_layout(g: Graph, widths: dict[str, float] | None = None) -> None:
+    """Free-form (force-directed) layout, deterministic.
+
+    Starts from the column layout. The readings' start nodes are pinned in a
+    row at the top and their end nodes in a row at the bottom; every other
+    node is kept between them, so the map reads from top to bottom. Cards
+    that overlap are then pushed apart sideways.
+    """
+    import networkx as nx
+
+    widths = widths or {}
+
+    def w(n: Node) -> float:
+        return widths.get(n.id, ALT_W if n.kind == "alt" else SPINE_W)
+
+    layout(g, widths)
+    if not g.nodes:
+        return
+    ys = [n.y for n in g.nodes]
+    top, bottom = min(ys) - ROW_H / 2, max(ys) + ROW_H
+    centre = g.spine[0].x if g.paths.get(0) else sum(n.x for n in g.nodes) / len(g.nodes)
+    pinned: dict[str, tuple[float, float]] = {}
+    for ids, y in ((g.starts, top), (g.ends, bottom)):
+        step = SPINE_W + SPINE_GAP
+        x0 = centre - step * (len(ids) - 1) / 2
+        for i, k in enumerate(ids):
+            pinned[k] = (x0 + i * step, y)
+
+    G = nx.Graph()
+    G.add_nodes_from(n.id for n in g.nodes)
+    for e in g.edges:
+        wt = FREE_WEIGHTS.get(e.kind, 0.5)
+        if G.has_edge(e.src, e.dst):
+            wt = max(wt, G[e.src][e.dst]["weight"])
+        G.add_edge(e.src, e.dst, weight=wt)
+    start = {n.id: pinned.get(n.id, (n.x, n.y)) for n in g.nodes}
+    fixed = list(pinned) if len(pinned) < len(g.nodes) else None
+    pos = nx.spring_layout(G, pos=start, fixed=fixed, k=FREE_K, iterations=300,
+                           weight="weight", seed=1)
+    if fixed is None:       # nothing left to move freely: keep the start positions
+        pos = start
+    # squeeze the free nodes' heights into the band between the pinned rows
+    # (rescaled, not clamped, so they keep their order and do not pile up)
+    lo, hi = top + CARD_H + PAD, bottom - CARD_H - PAD
+    free_ys = [pos[n.id][1] for n in g.nodes if n.id not in pinned]
+    y_min, y_max = min(free_ys, default=0), max(free_ys, default=0)
+    for n in g.nodes:
+        x, y = pos[n.id]
+        if n.id not in pinned:
+            if lo >= hi or y_max == y_min:
+                y = (top + bottom) / 2
+            elif y_min < lo or y_max > hi:
+                y = lo + (y - y_min) / (y_max - y_min) * (hi - lo)
+        n.x, n.y = float(x), float(y)
+
+    # push overlapping cards apart sideways (pinned cards stay put)
+    nodes = list(g.nodes)
+    for _ in range(400):
+        moved = False
+        nodes.sort(key=lambda n: n.x)
+        for i, a in enumerate(nodes):
+            for b in nodes[i + 1:]:
+                gap = (w(a) + w(b)) / 2 + PAD - (b.x - a.x)
+                if gap <= 0:
+                    break           # sorted by x: no later node can overlap a
+                if abs(a.y - b.y) >= CARD_H + PAD:
+                    continue
+                if a.id in pinned and b.id in pinned:
+                    continue
+                if a.id in pinned:
+                    b.x += gap
+                elif b.id in pinned:
+                    a.x -= gap
+                else:
+                    a.x -= gap / 2
+                    b.x += gap / 2
+                moved = True
+        if not moved:
+            break
+    for n in g.nodes:
+        n.x, n.y = round(n.x), round(n.y)
+
+
 # --------------------------------------------------------------------------
 # Rendering (pyvis / vis-network)
 # --------------------------------------------------------------------------
@@ -368,6 +492,9 @@ OTHER_CARD = {   # words only other readings reach
     "word": ("#5a8f6a", "#ffffff", "#3b6b4a"),
     "clitic": ("#79a988", "#ffffff", "#3b6b4a"),
 }
+# start / end markers: (label, colour)
+MARKS = {"start": ("START", "#2e7d32"), "end": ("END", "#b03a2e")}
+MARK_W = 40      # width of the marker pill
 TOP_H, BOTTOM_H = 30, 24
 SCALE = 3        # cards are drawn at 3x so they stay sharp when zoomed in
 
@@ -377,9 +504,9 @@ def _font(spine: bool) -> tuple[int, int]:
     return (15, 12) if spine else (13, 11)
 
 
-def card_width(n: Node, subtitle: str) -> float:
+def card_width(n: Node, subtitle: str, mark: str = "") -> float:
     big, small = _font(n.kind != "alt")
-    top = len(n.surface) * big * 0.62
+    top = len(n.surface) * big * 0.62 + (2 * (MARK_W + 6) if mark else 0)
     bottom = min(len(subtitle) * small * 0.55, (SPINE_W if n.kind != "alt" else ALT_W) + 40)
     return max(top, bottom, 80) + 22
 
@@ -390,8 +517,11 @@ def _fit(text: str, width: float, size: int) -> str:
     return text if len(text) <= max_chars else text[:max_chars - 1].rstrip() + "…"
 
 
-def card_svg(n: Node, subtitle: str, width: float) -> str:
-    """Two-part card: the Greenlandic word on top, the subtitle (translation) below."""
+def card_svg(n: Node, subtitle: str, width: float, mark: str = "") -> str:
+    """Two-part card: the Greenlandic word on top, the subtitle (translation) below.
+
+    ``mark`` ("start" / "end") adds a coloured border and a START / END pill.
+    """
     from xml.sax.saxutils import escape
 
     fill, ink, border = (OTHER_CARD if n.column and n.kind != "alt" else CARD)[n.kind]
@@ -400,6 +530,14 @@ def card_svg(n: Node, subtitle: str, width: float) -> str:
     sw = 2 if n.kind != "alt" else 1
     font = "Segoe UI, Helvetica, Arial, sans-serif"
     bottom = escape(_fit(subtitle, width, small)) if subtitle else ""
+    pill = ""
+    if mark in MARKS:
+        text, border = MARKS[mark]
+        sw = 3
+        pill = (f'<rect x="6" y="{(TOP_H - 16) / 2}" width="{MARK_W}" height="16" rx="8" '
+                f'fill="{border}" stroke="#ffffff" stroke-width="1"/>'
+                f'<text x="{6 + MARK_W / 2}" y="{TOP_H / 2 + 3.3:.1f}" text-anchor="middle" '
+                f'font-family="{font}" font-size="9" font-weight="700" fill="#ffffff">{text}</text>')
     return (
         f'<svg xmlns="http://www.w3.org/2000/svg" width="{w * SCALE}" height="{h * SCALE}" '
         f'viewBox="0 0 {w} {h}">'
@@ -409,7 +547,7 @@ def card_svg(n: Node, subtitle: str, width: float) -> str:
         f'<rect width="{w}" height="{TOP_H}" fill="{fill}"/></g>'
         f'<line x1="0" y1="{TOP_H}" x2="{w}" y2="{TOP_H}" stroke="{border}" stroke-width="1"/>'
         f'<rect x="{sw/2}" y="{sw/2}" width="{w - sw}" height="{h - sw}" rx="6" fill="none" '
-        f'stroke="{border}" stroke-width="{sw}"/>'
+        f'stroke="{border}" stroke-width="{sw}"/>{pill}'
         f'<text x="{w/2}" y="{TOP_H/2 + big*0.36:.1f}" text-anchor="middle" font-family="{font}" '
         f'font-size="{big}" font-weight="{700 if n.kind != "alt" else 600}" fill="{ink}">'
         f'{escape(n.surface)}</text>'
@@ -420,11 +558,14 @@ def card_svg(n: Node, subtitle: str, width: float) -> str:
 
 
 def to_pyvis_html(g: Graph, tooltips: dict[str, str] | None = None, height: int = 650,
-                  subtitles: dict[str, str] | None = None) -> str:
+                  subtitles: dict[str, str] | None = None, free: bool = False) -> str:
     """Self-contained HTML (vis-network inlined) for ``st.components.v1.html``.
 
     Nodes are two-part cards: the word on top and ``subtitles[id]`` (e.g. its
-    translation) below. The layout is redone with the cards' real widths.
+    translation) below. The readings' start and end nodes are marked. The
+    layout is redone with the cards' real widths.
+
+    ``free``: the free-form layout (``free_layout``) instead of the columns.
     """
     import base64
 
@@ -432,12 +573,13 @@ def to_pyvis_html(g: Graph, tooltips: dict[str, str] | None = None, height: int 
 
     tooltips = tooltips or {}
     subtitles = subtitles or {}
-    widths = {n.id: card_width(n, subtitles.get(n.id, "")) for n in g.nodes}
-    layout(g, widths)
+    marks = {**{k: "start" for k in g.starts}, **{k: "end" for k in g.ends}}
+    widths = {n.id: card_width(n, subtitles.get(n.id, ""), marks.get(n.id, "")) for n in g.nodes}
+    (free_layout if free else layout)(g, widths)
 
     net = Network(height=f"{height - 20}px", width="100%", directed=True, cdn_resources="in_line")
     for n in g.nodes:
-        svg = card_svg(n, subtitles.get(n.id, ""), widths[n.id])
+        svg = card_svg(n, subtitles.get(n.id, ""), widths[n.id], marks.get(n.id, ""))
         net.add_node(
             n.id,
             label=" ",
@@ -450,26 +592,37 @@ def to_pyvis_html(g: Graph, tooltips: dict[str, str] | None = None, height: int 
             physics=False,
             shapeProperties={"interpolation": True},
         )
+    curve = {"type": "continuous", "roundness": 0.3} if free else False
     for e in g.edges:
         if e.kind == "add":
             ink = "#2d4a73" if 0 in e.readings else "#3b6b4a"
-            net.add_edge(e.src, e.dst, label=e.label, color=ink, width=3, smooth=False,
+            net.add_edge(e.src, e.dst, label=e.label, color=ink, width=3, smooth=curve,
+                         length=ROW_H * 0.8,
                          font={"align": "horizontal", "size": 13, "color": ink,
                                "background": "#ffffff", "strokeWidth": 0})
         elif e.kind == "chain":
-            net.add_edge(e.src, e.dst, label=e.label, color="#8f8f88", width=1.5, smooth=False,
+            net.add_edge(e.src, e.dst, label=e.label, color="#8f8f88", width=1.5, smooth=curve,
                          font={"align": "horizontal", "size": 11, "color": "#6f6f68",
                                "background": "#ffffff", "strokeWidth": 0})
+        elif e.kind == "link":
+            # a swap between two variations: undirected, labelled on hover
+            net.add_edge(e.src, e.dst, title=f"{e.label} ({SLOTS[e.slot][0]})" if e.slot else e.label,
+                         color={"color": "#d39b48", "opacity": 0.55, "hover": "#b06f10"},
+                         width=1, dashes=[2, 4], arrows={"to": {"enabled": False}},
+                         smooth={"type": "continuous", "roundness": 0.4} if free else
+                         {"type": "curvedCW", "roundness": 0.35},
+                         hoverWidth=2)
         else:
             # drop down from the stage, then run sideways to the alternative:
             # a comb that passes between the alternatives instead of through them
             net.add_edge(e.src, e.dst, color="#b5b5ae", width=1, dashes=True,
                          arrowStrikethrough=False,
-                         smooth={"type": "cubicBezier", "forceDirection": "vertical",
-                                 "roundness": 0.85})
-    net.set_options(json.dumps({
+                         smooth=curve or {"type": "cubicBezier", "forceDirection": "vertical",
+                                          "roundness": 0.85})
+    options: dict = {
         "physics": {"enabled": False},
         "interaction": {"hover": True, "tooltipDelay": 120},
         "edges": {"arrows": {"to": {"enabled": True, "scaleFactor": 0.5}}},
-    }))
+    }
+    net.set_options(json.dumps(options))
     return net.generate_html(notebook=False)

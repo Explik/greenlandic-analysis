@@ -38,9 +38,11 @@ st.caption(
     "morpheme). Each stage branches sideways into alternative words that swap one ending "
     "(dashed arrows), e.g. subject 1st person → 3rd person. The word's other readings are "
     "drawn too: each word appears once, so overlapping readings share nodes, and words only "
-    "other readings reach are green, to the right, with alternatives of their own. Each card "
-    "shows the Greenlandic word on top and its translation below. Drag to pan, scroll to "
-    "zoom, hover a word for its analysis."
+    "other readings reach are green, with alternatives of their own. Variations one swap "
+    "apart are linked too (dotted orange lines; hover one for the swap). START and END mark "
+    "where each reading begins and the word it builds. Each card shows the Greenlandic word "
+    "on top and its translation below. Drag to pan, scroll to zoom, hover a word for its "
+    "analysis."
 )
 
 load_fst_or_stop()
@@ -87,6 +89,10 @@ link_variations = o3.checkbox(
     "Link variation chains", value=True,
     help="Break the variations down too, and connect those that build on each other "
          "(e.g. Ilinniartippaasi +SSA → Ilinniartissavaasi).")
+link_mutations = o3.checkbox(
+    "Link variations to each other", value=True,
+    help="Swap one ending of each variation once more, and where that gives a word already "
+         "on the map, link the two (e.g. Ilinniartippaasi ── 3Sg → 1Pl ── Ilinniartipparsi).")
 other_idx = [i for i in range(len(readings)) if i != idx]
 show_readings = o3.checkbox(
     "Show other readings as spines", value=True, disabled=not other_idx,
@@ -94,6 +100,11 @@ show_readings = o3.checkbox(
          "readings pass through the same words their spines overlap; words only other "
          "readings reach go in columns to the right.")
 target = o4.selectbox("Translate into", list(TARGETS), format_func=TARGETS.get)
+free = o4.radio(
+    "Layout", ["Free-form", "Columns"], horizontal=True,
+    help="Free-form: a force-directed map from START (top) to END (bottom). Columns: the "
+         "breakdown as a vertical spine with each stage's variations in a row below it.",
+) == "Free-form"
 
 other_stages = [breakdown(readings[i][0], fst, word=word, show_all_stems=show_all)
                 for i in other_idx] if show_readings else []
@@ -101,7 +112,8 @@ numbers = [i + 1 for i in [idx] + (other_idx if show_readings else [])]
 
 with st.spinner("Generating alternatives …"):
     graph = build_graph(stages, fst, slots, branch_final_only=final_only, word=word,
-                        other_readings=other_stages, link_variations=link_variations)
+                        other_readings=other_stages, link_variations=link_variations,
+                        link_mutations=link_mutations)
 
 # --------------------------------------------------------------------------
 # Tooltips: analysis, grammar, translation
@@ -143,10 +155,13 @@ else:
     subtitles = {n.id: n.change if n.kind == "alt" else grammar.get(n.id, "") for n in graph.nodes}
 
 n_alt = sum(n.kind == "alt" for n in graph.nodes)
+n_links = sum(e.kind == "link" for e in graph.edges)
 n_spines = 1 + len(other_stages)
 st.caption(f"{n_spines} reading{'s' if n_spines > 1 else ''} · "
-           f"{sum(bool(n.readings) for n in graph.nodes)} distinct stages · {n_alt} alternatives")
-components.html(to_pyvis_html(graph, tooltips, height=GRAPH_HEIGHT, subtitles=subtitles),
+           f"{sum(bool(n.readings) for n in graph.nodes)} distinct stages · {n_alt} alternatives"
+           + (f" · {n_links} links between alternatives" if link_mutations else ""))
+components.html(to_pyvis_html(graph, tooltips, height=GRAPH_HEIGHT, subtitles=subtitles,
+                              free=free),
                 height=GRAPH_HEIGHT)
 
 # --------------------------------------------------------------------------

@@ -3,8 +3,9 @@ import pytest
 
 from kal.breakdown import Stage, breakdown
 from kal.fst import ANALYSER_PATH, KalFST
-from kal.graph import (ALT_W, DROP, ROW_H, SPINE_W, add_label, alternatives, build_graph, card_svg,
-                       card_width, filled_slots, readings_label, to_pyvis_html)
+from kal.graph import (ALT_W, CARD_H, DROP, ROW_H, SPINE_W, add_label, alternatives, build_graph,
+                       card_svg, card_width, filled_slots, free_layout, readings_label,
+                       to_pyvis_html)
 
 
 def width(n, widths=None):
@@ -20,6 +21,15 @@ def assert_no_overlap(g, widths=None):
         ns.sort(key=lambda n: n.x)
         for a, b in zip(ns, ns[1:]):
             assert a.x + width(a, widths) / 2 <= b.x - width(b, widths) / 2, (a.surface, b.surface)
+
+def assert_no_card_overlap(g, widths=None):
+    """No two cards overlap anywhere (for the free-form layout)."""
+    for i, a in enumerate(g.nodes):
+        for b in g.nodes[i + 1:]:
+            apart_x = abs(a.x - b.x) >= (width(a, widths) + width(b, widths)) / 2
+            apart_y = abs(a.y - b.y) >= CARD_H
+            assert apart_x or apart_y, (a.surface, b.surface)
+
 
 needs_models = pytest.mark.skipif(not ANALYSER_PATH.exists(), reason="models not downloaded")
 
@@ -231,3 +241,77 @@ def test_page_runs(word):
     at.run()
     assert not at.exception
     assert at.multiselect[0].value
+
+
+# -- links between variations and the free-form layout ---------------------------
+
+class FakeCaseFST(FakeFST):
+    FORMS = {**FakeFST.FORMS, "illu+N+Ins+Sg": "illumik"}
+
+
+def test_fake_mutation_links():
+    stages = [Stage("word", "illu", "illu+N+Abs+Sg", ["illu", "N", "Abs", "Sg"])]
+    g = build_graph(stages, FakeCaseFST(), ["number", "case"], link_mutations=True)
+    links = [e for e in g.edges if e.kind == "link"]
+    # illumi and illumik are both one case swap from illu, and one from each other;
+    # illut (number) is two swaps from them, and mutations not on the map are dropped
+    assert len(links) == 1 and {links[0].src, links[0].dst} == {"illumi", "illumik"}
+    off = build_graph(stages, FakeCaseFST(), ["number", "case"])
+    assert not any(e.kind == "link" for e in off.edges)
+
+
+def test_fake_free_layout():
+    a = [Stage("stem", "x-", "x", ["x"]),
+         Stage("word", "illu", "illu+N+Abs+Sg", ["illu", "N", "Abs", "Sg"])]
+    g = build_graph(a, FakeCaseFST(), ["number", "case"], link_mutations=True)
+    assert g.starts == ["x-"] and g.ends == ["illu"]
+    free_layout(g)
+    start, end = g.node("x-"), g.node("illu")
+    others = [n for n in g.nodes if n not in (start, end)]
+    assert all(start.y < n.y < end.y for n in others)       # start on top, end at the bottom
+    assert_no_card_overlap(g)
+    html = to_pyvis_html(g, free=True)
+    assert html.count("data:image/svg+xml;base64,") == len(g.nodes)
+
+
+def test_start_and_end_marks():
+    from kal.graph import Node
+    n = Node("illu", "illu", "a", "word", 0)
+    for mark, text in (("start", ">START<"), ("end", ">END<")):
+        svg = card_svg(n, "house", card_width(n, "house", mark), mark)
+        assert text in svg
+    assert "START" not in card_svg(n, "house", card_width(n, "house"))
+    assert card_width(n, "", "start") > card_width(n, "")
+
+
+@needs_models
+def test_mutation_links(fst):
+    word = "Ilinniartissavassilu"
+    stages = breakdown(TEACH, fst, word=word)
+    g = build_graph(stages, fst, ["person", "obj"], word=word, link_mutations=True)
+    links = [e for e in g.edges if e.kind == "link"]
+    assert links
+    pairs = [frozenset((e.src, e.dst)) for e in g.edges]
+    assert len(pairs) == len(set(pairs))                  # each pair joined once
+    for e in links:
+        src, dst = g.node(e.src), g.node(e.dst)
+        assert src.kind == "alt" and dst is not None       # only words already on the map
+        assert dst.id in {a.surface.lower() for an in src.analyses
+                          for a in alternatives(an, fst, ["person", "obj"])}
+    # siblings of the same stage: object 3SgO <-> 3PlO
+    assert g.edge("ilinniartippara", "ilinniartippakka").label == "3SgO → 3PlO"
+
+
+@needs_models
+def test_free_layout_real_word(fst):
+    word = "Ilinniartissavassilu"
+    readings = [a for a, _ in fst.analyse(word)]
+    spines = [breakdown(a, fst, word=word) for a in readings]
+    g = build_graph(spines[0], fst, ["person", "obj", "clitics"], word=word,
+                    other_readings=spines[1:], link_mutations=True)
+    free_layout(g)
+    assert g.ends == [word.lower()]
+    top = max(g.node(k).y for k in g.starts)
+    bottom = g.node(word.lower()).y
+    assert all(top < n.y < bottom for n in g.nodes if n.id not in g.starts + g.ends)
+    assert_no_card_overlap(g)

@@ -13,41 +13,12 @@ import streamlit as st
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from kal import tags as T  # noqa: E402
-from kal.fst import MODELS_DIR, KalFST  # noqa: E402
-from scripts.download_models import download_models, models_present  # noqa: E402
+from kal.fst import MODELS_DIR  # noqa: E402
+from kal.ui import analyse, generate, get_affixes, initial_word, load_fst_or_stop  # noqa: E402
 
-DEFAULT_WORD = "Ilinniartissavassilu"
 NONE = None  # sentinel for "no value" in dropdowns
 
 st.set_page_config(page_title="Kalaallisut analyser & generator", page_icon="🧊", layout="wide")
-
-
-# --------------------------------------------------------------------------
-# Resources
-# --------------------------------------------------------------------------
-
-@st.cache_resource(show_spinner=False)
-def get_fst() -> KalFST:
-    if not models_present():
-        with st.spinner("Downloading giella-kal transducers from GitHub (first run only) …"):
-            download_models(log=lambda *_: None)
-    with st.spinner("Loading transducers …"):
-        return KalFST()
-
-
-@st.cache_resource(show_spinner=False)
-def get_affixes() -> list[str]:
-    return T.affix_inventory(get_fst().generator_symbols())
-
-
-@st.cache_data(show_spinner=False, max_entries=5000)
-def analyse(word: str) -> list[tuple[str, float]]:
-    return get_fst().analyse(word)
-
-
-@st.cache_data(show_spinner=False, max_entries=5000)
-def generate(analysis: str) -> list[str]:
-    return get_fst().generate(analysis)
 
 
 # --------------------------------------------------------------------------
@@ -91,11 +62,7 @@ st.caption(
     "(Oqaasileriffik / GiellaLT)."
 )
 
-try:
-    fst = get_fst()
-except Exception as exc:  # noqa: BLE001
-    st.error(f"Could not load the giella-kal transducers: {exc}\n\nRun `python scripts/download_models.py`.")
-    st.stop()
+fst = load_fst_or_stop()
 
 with st.sidebar:
     st.header("About")
@@ -104,14 +71,15 @@ with st.sidebar:
         "(like Oqaasileriffik's *lookup*).\n"
         "2. **Generate back** feeds the chosen analysis to the generator.\n"
         "3. **Generator** exposes each grammatical slot as a dropdown "
-        "(like Oqaasileriffik's *lookdown*) so you can build new forms."
+        "(like Oqaasileriffik's *lookdown*) so you can build new forms.\n\n"
+        "The **Breakdown** page builds a word up stage by stage, with translations."
     )
     version_file = MODELS_DIR / "VERSION"
     if version_file.exists():
         st.caption(f"Model: `{version_file.read_text(encoding='utf8').strip()}`")
     st.caption("Glosses are approximate English descriptions.")
 
-query_word = st.query_params.get("lookup", DEFAULT_WORD)
+query_word = initial_word()
 with st.form("lookup"):
     c1, c2 = st.columns([4, 1], vertical_alignment="bottom")
     word = c1.text_input("Greenlandic word", value=query_word, placeholder="e.g. Ilinniartissavassilu")
@@ -119,6 +87,7 @@ with st.form("lookup"):
 word = word.strip()
 if word and word != query_word:
     st.query_params["lookup"] = word
+st.session_state["word"] = word
 
 if not word:
     st.stop()
@@ -144,6 +113,8 @@ idx = st.radio(
     key=f"reading:{word}",
 )
 selected = readings[idx][0]
+st.session_state["reading"] = idx
+st.page_link("pages/1_Breakdown.py", label="Break down this word stage by stage →", icon="🪜")
 parsed = T.parse(selected)
 
 # Visual morpheme strip

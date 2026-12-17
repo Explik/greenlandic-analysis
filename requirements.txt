@@ -2,5 +2,7 @@ streamlit>=1.40
 pyhfst>=1.4
 zstandard>=0.22
 requests>=2.31
+python-dotenv>=1.0
+google-auth>=2.20
 pandas>=2.0
 pytest>=8

@@ -8,6 +8,17 @@ A Streamlit app for West Greenlandic morphology, built on the
 2. **Generate back.** Feeds the chosen analysis to the generator and checks that it gives back the original word.
 3. **Generator.** Shows each grammatical slot as a dropdown, like Oqaasileriffik's [lookdown](https://oqaasileriffik.gl/en/langtech/lookdown/?type=verb). The slots are stem, derivational affixes, mood, subject, object, case, number, possessor and clitic. Changing a dropdown generates the new word.
 
+4. **Breakdown** (separate page, in the sidebar). Removes morphemes from the analysis one at a time and regenerates each intermediate word, building a table like this:
+
+   | Stage | New information |
+   | --- | --- |
+   | Ilinniartip- | teaching |
+   | Ilinniartippassi | I teach you |
+   | Ilinniartissavassi | I will teach you |
+   | Ilinniartissavassilu | and I will teach you |
+
+   The "New information" column comes from Google Translate, Greenlandic → English or Danish. Bare stems (*ilinniartip-*) can't be translated, so their citation form (*ilinniartippaa*) is sent instead. Without Google credentials, the column shows a grammatical description of what each stage adds. The column can be edited, and the table can be downloaded as CSV.
+
 ## Setup
 
 ```bash
@@ -20,6 +31,23 @@ streamlit run app.py
 
 The transducers are read with [pyhfst](https://pypi.org/project/pyhfst/), a pure-Python HFST optimized-lookup reader. No native HFST install is needed, so the app also runs on Windows.
 
+### Google Translate (optional, for the Breakdown page)
+
+Translation uses the Cloud Translation API (v2 REST) and authenticates with **Application Default Credentials**. No API key is needed:
+
+```bash
+gcloud auth application-default login
+```
+
+The Cloud Translation API must be enabled on the project that is billed. That is the quota project stored in your ADC. If your ADC has no quota project, set one in a `.env` file in the project root (git ignores it). Template:
+
+```dotenv
+# .env
+GOOGLE_CLOUD_PROJECT=your-gcp-project-id
+```
+
+If no credentials are available, the "New information" column falls back to grammatical descriptions.
+
 You can link straight to a word: `http://localhost:8501/?lookup=illumi`.
 
 ## Layout
@@ -28,6 +56,10 @@ You can link straight to a word: `http://localhost:8501/?lookup=illumi`.
 | --- | --- |
 | `app.py` | The Streamlit UI |
 | `kal/fst.py` | Loads the transducers; provides `analyse()` and `generate()` |
+| `pages/1_Breakdown.py` | The stage-by-stage breakdown page |
+| `kal/breakdown.py` | Breakdown algorithm: peels off morphemes and regenerates each stage |
+| `kal/translate.py` | Google Cloud Translation v2 client (Application Default Credentials) |
+| `kal/ui.py` | Cached loaders shared by both pages |
 | `kal/tags.py` | Tag inventory and English glosses; `parse()` / `assemble()` convert between analysis strings and structured slots |
 | `scripts/download_models.py` | Downloads the giella-kal models |
 | `tests/` | Round-trip tests (analyse → parse → assemble → generate) and headless UI tests |

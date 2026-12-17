@@ -65,3 +65,49 @@ def test_unknown_word():
     at = run("xyzzyq")
     assert not at.exception
     assert at.warning
+
+
+def _fake_session(fail=False):
+    from unittest import mock
+
+    session = mock.Mock()
+
+    def post(url, json, timeout):
+        r = mock.Mock(ok=not fail, status_code=403 if fail else 200)
+        r.json.return_value = ({"error": {"message": "denied"}} if fail else
+                               {"data": {"translations": [{"translatedText": f"EN({q})"} for q in json["q"]]}})
+        return r
+
+    session.post.side_effect = post
+    return session
+
+
+def test_breakdown_page_fallback_without_translation():
+    from unittest import mock
+
+    from kal import translate as tr
+
+    with mock.patch.object(tr, "get_session", side_effect=tr.TranslationError("no ADC.")):
+        at = AppTest.from_file("pages/1_Breakdown.py", default_timeout=60)
+        at.run()
+        assert not at.exception
+        at.radio[0].set_value(1).run()  # the 1Sg reading
+    assert not at.exception
+    summary = at.table[0].value
+    assert list(summary.index) == ["Ilinniartip-", "Ilinniartippassi", "Ilinniartissavassi", "Ilinniartissavassilu"]
+    assert "TIP" in summary["New information"].iloc[0]
+    assert any("Google Translate unavailable" in i.value for i in at.info)
+
+
+def test_breakdown_page_with_translation():
+    from unittest import mock
+
+    from kal import translate as tr
+
+    with mock.patch.object(tr, "get_session", return_value=_fake_session()):
+        at = AppTest.from_file("pages/1_Breakdown.py", default_timeout=60)
+        at.query_params["lookup"] = "sulisinnaanngilaq"
+        at.run()
+    assert not at.exception
+    summary = at.table[0].value
+    assert list(summary["New information"]) == ["EN(sulivoq)", "EN(sulivoq)", "EN(sulisinnaavoq)", "EN(sulisinnaanngilaq)"]

@@ -107,6 +107,7 @@ DER_TYPES = {
 # Approximate English glosses for common derivational affixes.
 AFFIX_GLOSSES = {
     "TIP": "-tippaa: causative 'make / let (someone) do'",
+    "IP": "-(i)ip-: 'be in / at' (after locative)",
     "SSA": "-ssaaq: future 'will, shall'",
     "NIAR": "-niarpoq: 'try to, intend to, will'",
     "TARIAQ": "-tariaq: 'necessity'",

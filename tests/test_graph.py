@@ -172,6 +172,30 @@ def test_readings_overlap(fst):
     assert_no_overlap(g)
 
 
+@needs_models
+def test_variation_chains(fst, teach_graph):
+    _, g = teach_graph
+    chain = [g.node(k) for k in ("ilinniartippaasi", "ilinniartissavaasi", "ilinniartissavaasilu")]
+    assert all(chain)
+    assert g.edge(chain[0].id, chain[1].id).kind == "chain"
+    assert g.edge(chain[0].id, chain[1].id).label == "+SSA"
+    assert g.edge(chain[1].id, chain[2].id).label == "+LU"
+    assert len({n.x for n in chain}) == 1                 # one vertical lane
+    surfaces = [n.surface.lower() for n in g.nodes]
+    assert len(surfaces) == len(set(surfaces))            # still each word once
+    for e in g.edges:
+        if e.kind == "chain":
+            assert g.node(e.src).kind == "alt"
+    assert_no_overlap(g)
+
+
+@needs_models
+def test_variation_chains_off(fst):
+    stages = breakdown(TEACH, fst, word="Ilinniartissavassilu")
+    g = build_graph(stages, fst, ["person"], word="Ilinniartissavassilu", link_variations=False)
+    assert not any(e.kind == "chain" for e in g.edges)
+
+
 def test_readings_label():
     assert readings_label([2]) == "Reading 2"
     assert readings_label([1, 2]) == "Readings 1, 2"

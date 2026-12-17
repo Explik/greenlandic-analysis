@@ -83,6 +83,10 @@ slots = o1.multiselect(
     key=f"ab-slots:{word}",
 )
 final_only = o3.checkbox("Branch from final word only", value=False)
+link_variations = o3.checkbox(
+    "Link variation chains", value=True,
+    help="Break the variations down too, and connect those that build on each other "
+         "(e.g. Ilinniartippaasi +SSA → Ilinniartissavaasi).")
 other_idx = [i for i in range(len(readings)) if i != idx]
 show_readings = o3.checkbox(
     "Show other readings as spines", value=True, disabled=not other_idx,
@@ -97,7 +101,7 @@ numbers = [i + 1 for i in [idx] + (other_idx if show_readings else [])]
 
 with st.spinner("Generating alternatives …"):
     graph = build_graph(stages, fst, slots, branch_final_only=final_only, word=word,
-                        other_readings=other_stages)
+                        other_readings=other_stages, link_variations=link_variations)
 
 # --------------------------------------------------------------------------
 # Tooltips: analysis, grammar, translation

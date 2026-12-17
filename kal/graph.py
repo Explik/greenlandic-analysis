@@ -27,7 +27,7 @@ import json
 from dataclasses import dataclass, field
 
 from . import tags as T
-from .breakdown import Generator, Stage
+from .breakdown import Generator, Stage, breakdown
 
 # slot name -> (label, candidate values)
 SLOTS: dict[str, tuple[str, list[str]]] = {
@@ -69,7 +69,7 @@ class Node:
 class Edge:
     src: str
     dst: str
-    kind: str          # "add" | "replace"
+    kind: str          # "add" (spine step) | "replace" (swap an ending) | "chain" (step between variations)
     label: str
     slot: str | None = None
     readings: list[int] = field(default_factory=list)  # for "add": readings taking this step
@@ -196,13 +196,19 @@ def word_key(surface: str) -> str:
 
 def build_graph(stages: list[Stage], fst: Generator, slots: list[str],
                 branch_final_only: bool = False, word: str | None = None,
-                other_readings: list[list[Stage]] | None = None) -> Graph:
+                other_readings: list[list[Stage]] | None = None,
+                link_variations: bool = True) -> Graph:
     """Graph of the main breakdown ``stages`` with alternative endings.
 
     ``other_readings`` are the breakdowns of the word's other readings; they
     are drawn as spines too. Each word appears once, so spines that pass
     through the same words overlap. Every spine's stages branch into
     alternative endings (``branch_final_only``: only each reading's last stage).
+
+    With ``link_variations`` each variation is broken down too, and where a
+    step of its breakdown joins two words already in the graph, starting from
+    a variation, a "chain" edge is added: Ilinniartippaasi +SSA →
+    Ilinniartissavaasi +LU → Ilinniartissavaasilu form a path of their own.
     """
     g = Graph()
     by_key: dict[str, Node] = {}
@@ -264,6 +270,18 @@ def build_graph(stages: list[Stage], fst: Generator, slots: list[str],
                     n.analyses.append(alt.analysis)
                 edge(src.id, key, "replace", alt.label, alt.slot)
 
+    # 3. variation chains: steps of the variations' own breakdowns
+    if link_variations:
+        for n in [n for n in g.nodes if n.kind == "alt"]:
+            for analysis in n.analyses:
+                bd = breakdown(analysis, fst, word=word)
+                for a, b in zip(bd, bd[1:]):
+                    src, dst = by_key.get(word_key(a.surface)), by_key.get(word_key(b.surface))
+                    if src is None or dst is None or src is dst or src.kind != "alt":
+                        continue
+                    if g.edge(src.id, dst.id) is None:
+                        edge(src.id, dst.id, "chain", add_label(b.added))
+
     layout(g)
     return g
 
@@ -274,11 +292,20 @@ def layout(g: Graph, widths: dict[str, float] | None = None) -> None:
     Each column is a vertical spine with its alternatives in rows just below
     the stages. The main column's alternatives go on both sides of it; the
     other columns', to their right only, so columns never overlap.
+
+    Alternatives sit in vertical lanes: a variation linked by a chain edge to
+    a variation in the row above goes in that one's lane, so each chain reads
+    as a small spine of its own.
     """
     widths = widths or {}
 
     def w(n: Node) -> float:
         return widths.get(n.id, ALT_W if n.kind == "alt" else SPINE_W)
+
+    chains: dict[str, list[Edge]] = {}       # dst -> chain edges into it
+    for e in g.edges:
+        if e.kind == "chain":
+            chains.setdefault(e.dst, []).append(e)
 
     right_edge = None
     for c in sorted({n.column for n in g.nodes}):
@@ -291,18 +318,36 @@ def layout(g: Graph, widths: dict[str, float] | None = None) -> None:
         rows: dict[int, list[Node]] = {}
         for n in alts:
             rows.setdefault(n.row, []).append(n)
-        for row, ns in rows.items():
-            # main column: first half right of the spine, the rest left, so that
-            # alternatives of the same slot stay next to each other
-            n_right = (len(ns) + 1) // 2 if c == 0 else len(ns)
-            xr = x0 + half + GAP
-            for n in ns[:n_right]:
-                n.x, n.y = round(xr + w(n) / 2), row * ROW_H + DROP
-                xr += w(n) + GAP
-            xl = x0 - half - GAP
-            for n in ns[n_right:]:
-                n.x, n.y = round(xl - w(n) / 2), row * ROW_H + DROP
-                xl -= w(n) + GAP
+        lane: dict[str, int] = {}
+        n_lanes = 0
+        for row in sorted(rows):
+            taken: set[int] = set()
+            for n in rows[row]:
+                preds = [lane[e.src] for e in chains.get(n.id, []) if e.src in lane]
+                free = [l for l in preds if l not in taken]
+                if free:
+                    lane[n.id] = free[0]
+                else:
+                    lane[n.id] = n_lanes
+                    n_lanes += 1
+                taken.add(lane[n.id])
+        lane_w = [0.0] * n_lanes
+        for n in alts:
+            lane_w[lane[n.id]] = max(lane_w[lane[n.id]], w(n))
+        # main column: first half of the lanes right of the spine, the rest
+        # left, so that alternatives of the same slot stay next to each other
+        n_right = (n_lanes + 1) // 2 if c == 0 else n_lanes
+        lane_x: list[float] = []
+        xr = x0 + half + GAP
+        for l in range(n_right):
+            lane_x.append(xr + lane_w[l] / 2)
+            xr += lane_w[l] + GAP
+        xl = x0 - half - GAP
+        for l in range(n_right, n_lanes):
+            lane_x.append(xl - lane_w[l] / 2)
+            xl -= lane_w[l] + GAP
+        for n in alts:
+            n.x, n.y = round(lane_x[lane[n.id]]), n.row * ROW_H + DROP
         col = spine + alts
         right_edge = max(n.x + w(n) / 2 for n in col) if col else right_edge
 
@@ -410,6 +455,10 @@ def to_pyvis_html(g: Graph, tooltips: dict[str, str] | None = None, height: int 
             ink = "#2d4a73" if 0 in e.readings else "#3b6b4a"
             net.add_edge(e.src, e.dst, label=e.label, color=ink, width=3, smooth=False,
                          font={"align": "horizontal", "size": 13, "color": ink,
+                               "background": "#ffffff", "strokeWidth": 0})
+        elif e.kind == "chain":
+            net.add_edge(e.src, e.dst, label=e.label, color="#8f8f88", width=1.5, smooth=False,
+                         font={"align": "horizontal", "size": 11, "color": "#6f6f68",
                                "background": "#ffffff", "strokeWidth": 0})
         else:
             # drop down from the stage, then run sideways to the alternative:

@@ -19,6 +19,8 @@ A Streamlit app for West Greenlandic morphology, built on the
 
    The "New information" column comes from Google Translate, Greenlandic → English or Danish. Bare stems (*ilinniartip-*) can't be translated, so their citation form (*ilinniartippaa*) is sent instead. Without Google credentials, the column shows a grammatical description of what each stage adds. The column can be edited, and the table can be downloaded as CSV.
 
+5. **Alternative breakdown** (separate page). Shows the breakdown as an interactive graph (pyvis). The first (most likely) reading's stages run down a vertical spine; solid arrows add a morpheme (`+SSA`, `+LU`). Each stage branches sideways into alternative words that swap one ending, such as subject `1Pl → 3Sg` (*Ilinniartippassi* → *Ilinniartippaasi*), object, mood, case, number, possessor or the last clitic. Only forms the generator accepts are shown. The word's other readings are drawn too. Each word appears once, so where readings pass through the same words their spines overlap, and words only other readings reach go in columns to the right. Hover a word for its analysis and translation. The alternatives are also listed in a table that can be downloaded as CSV.
+
 ## Setup
 
 ```bash

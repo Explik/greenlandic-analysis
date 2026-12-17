@@ -1,0 +1,171 @@
+"""Alternative breakdown page: the build-up of a word as a graph, with alternative endings."""
+from __future__ import annotations
+
+import sys
+from pathlib import Path
+
+import pandas as pd
+import streamlit as st
+import streamlit.components.v1 as components
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+
+from kal import tags as T  # noqa: E402
+from kal.breakdown import breakdown, describe  # noqa: E402
+from kal.graph import SLOTS, build_graph, filled_slots, readings_label, to_pyvis_html, word_key  # noqa: E402
+from kal.ui import TARGETS, analyse, generate, initial_word, load_fst_or_stop, translations_for  # noqa: E402
+
+st.set_page_config(page_title="Alternative breakdown", page_icon="🕸️", layout="wide")
+
+GRAPH_HEIGHT = 680
+
+
+class CachedGenerator:
+    """The FST generator through Streamlit's cache (the graph makes many lookups)."""
+
+    @staticmethod
+    def generate(analysis: str) -> list[str]:
+        return generate(analysis)
+
+
+# --------------------------------------------------------------------------
+# Page
+# --------------------------------------------------------------------------
+
+st.title("Alternative breakdown")
+st.caption(
+    "The first reading's stage-by-stage build-up runs down the middle (solid arrows add a "
+    "morpheme). Each stage branches sideways into alternative words that swap one ending "
+    "(dashed arrows), e.g. subject 1st person → 3rd person. The word's other readings are "
+    "drawn too: each word appears once, so overlapping readings share nodes, and words only "
+    "other readings reach are green, to the right. Drag to pan, scroll to zoom, "
+    "hover a word for its analysis and translation."
+)
+
+load_fst_or_stop()
+fst = CachedGenerator()
+
+query_word = initial_word()
+with st.form("alt-breakdown"):
+    c1, c2 = st.columns([4, 1], vertical_alignment="bottom")
+    word = c1.text_input("Greenlandic word", value=query_word)
+    c2.form_submit_button("Break down", type="primary", use_container_width=True)
+word = word.strip()
+if not word:
+    st.stop()
+if word != query_word:
+    st.query_params["lookup"] = word
+st.session_state["word"] = word
+
+readings = analyse(word)
+if not readings:
+    st.warning(f"No analysis found for **{word}**.")
+    st.stop()
+
+# the first (most likely) reading is the main spine; the others are drawn alongside
+idx = 0
+analysis = readings[idx][0]
+
+o1, o2, o3, o4 = st.columns([3, 1, 1, 1], vertical_alignment="bottom")
+show_all = o2.checkbox("Show root stems too", value=False,
+                       help="Also list stems that cannot yet form a word with this inflection.")
+stages = breakdown(analysis, fst, word=word, show_all_stems=show_all)
+
+# Slots offered: those some stage fills. Default: all of them except mood
+# (changing the mood alone often needs other changes too).
+available = [s for s in SLOTS if any(s in filled_slots(st_.analysis) for st_ in stages)]
+slots = o1.multiselect(
+    "Vary these endings",
+    available,
+    default=[s for s in available if s != "mood"],
+    format_func=lambda s: SLOTS[s][0],
+    key=f"ab-slots:{word}",
+)
+final_only = o3.checkbox("Branch from final word only", value=False)
+other_idx = [i for i in range(len(readings)) if i != idx]
+show_readings = o3.checkbox(
+    "Show other readings as spines", value=True, disabled=not other_idx,
+    help="The other readings' breakdowns are drawn too. Each word appears once, so where "
+         "readings pass through the same words their spines overlap; words only other "
+         "readings reach go in columns to the right.")
+target = o4.selectbox("Translate into", list(TARGETS), format_func=TARGETS.get)
+
+other_stages = [breakdown(readings[i][0], fst, word=word, show_all_stems=show_all)
+                for i in other_idx] if show_readings else []
+numbers = [i + 1 for i in [idx] + (other_idx if show_readings else [])]
+
+with st.spinner("Generating alternatives …"):
+    graph = build_graph(stages, fst, slots, branch_final_only=final_only, word=word,
+                        other_readings=other_stages, reading_numbers=numbers)
+
+# --------------------------------------------------------------------------
+# Tooltips: analysis, grammar, translation
+# --------------------------------------------------------------------------
+
+# the first stage (main reading first) that reached each word
+by_id: dict[str, object] = {}
+for spine in [stages, *other_stages]:
+    for s in spine:
+        by_id.setdefault(word_key(s.surface), s)
+grammar: dict[str, str] = {}
+for n in graph.nodes:
+    if n.id in by_id:
+        grammar[n.id] = describe(by_id[n.id].added)
+for e in graph.edges:
+    if e.kind == "replace" and e.dst not in grammar:
+        new = e.label.split(" → ")[-1]
+        grammar[e.dst] = f"{SLOTS[e.slot][0]} {e.label} ({T.gloss(new) or new})"
+
+texts = [by_id[n.id].translatable if n.id in by_id else n.surface for n in graph.nodes]
+translations, message = translations_for(texts, target)
+if message:
+    st.info(message)
+
+tooltips = {}
+for i, n in enumerate(graph.nodes):
+    lines = [n.surface, *(n.analyses or [n.analysis])]
+    if n.readings:
+        lines.append(readings_label([numbers[r] for r in n.readings]))
+    if grammar.get(n.id):
+        lines.append(grammar[n.id])
+    if translations:
+        source = texts[i]
+        via = f" (via {source})" if source.lower() != n.surface.lower().rstrip("-") else ""
+        lines.append(f"{TARGETS[target]}: {translations[i]}{via}")
+    tooltips[n.id] = "\n".join(lines)
+
+n_alt = sum(n.kind == "alt" for n in graph.nodes)
+n_spines = 1 + len(other_stages)
+st.caption(f"{n_spines} reading{'s' if n_spines > 1 else ''} · "
+           f"{sum(bool(n.readings) for n in graph.nodes)} distinct stages · {n_alt} alternatives")
+components.html(to_pyvis_html(graph, tooltips, height=GRAPH_HEIGHT), height=GRAPH_HEIGHT)
+
+# --------------------------------------------------------------------------
+# Table of alternatives
+# --------------------------------------------------------------------------
+
+translated = dict(zip((n.id for n in graph.nodes), translations)) if translations else {}
+surface = {n.id: n.surface for n in graph.nodes}
+rows = [{
+    "Stage": surface[e.src],
+    "Ending changed": SLOTS[e.slot][0],
+    "Change": e.label,
+    "Alternative": surface[e.dst],
+    "Translation": translated.get(e.dst, ""),
+    "Analysis": graph.node(e.dst).analysis,
+} for e in graph.edges if e.kind == "replace"]
+
+st.subheader("Alternatives")
+if rows:
+    df = pd.DataFrame(rows)
+    if not translations:
+        df = df.drop(columns="Translation")
+    st.dataframe(df, hide_index=True, use_container_width=True)
+    st.download_button(
+        "Download CSV",
+        df.to_csv(index=False).encode("utf-8"),
+        file_name=f"alternatives-{word}.csv",
+        mime="text/csv",
+    )
+else:
+    st.write("No alternatives: choose endings to vary above.")

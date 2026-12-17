@@ -1,0 +1,174 @@
+"""Tests for the breakdown graph (spine + alternative endings)."""
+import pytest
+
+from kal.breakdown import Stage, breakdown
+from kal.fst import ANALYSER_PATH, KalFST
+from kal.graph import COL_W, DROP, ROW_H, add_label, readings_label, alternatives, build_graph, filled_slots, to_pyvis_html
+
+needs_models = pytest.mark.skipif(not ANALYSER_PATH.exists(), reason="models not downloaded")
+
+TEACH = "ilinniar+Gram/IV+TIP+Der/vv+Gram/TV+SSA+Der/vv+V+Ind+1Sg+2PlO+LU"
+TEACH_WORD = "ilinniar+Gram/IV+TIP+Der/vv+Gram/TV+V+Ind+1Sg+2PlO"
+
+
+@pytest.fixture(scope="module")
+def fst():
+    return KalFST()
+
+
+@pytest.fixture(scope="module")
+def teach_graph(fst):
+    stages = breakdown(TEACH, fst, word="Ilinniartissavassilu")
+    return stages, build_graph(stages, fst, ["person", "obj", "clitics"], word="Ilinniartissavassilu")
+
+
+@needs_models
+def test_spine_is_the_breakdown(teach_graph):
+    stages, g = teach_graph
+    assert [n.surface for n in g.spine] == [s.surface for s in stages]
+    adds = [e for e in g.edges if e.kind == "add"]
+    assert [e.label for e in adds] == ["+Ind+1Sg+2PlO", "+SSA", "+LU"]
+
+
+@needs_models
+def test_person_alternative(fst):
+    alts = alternatives(TEACH_WORD, fst, ["person"])
+    third = [a for a in alts if a.new == "3Sg"]
+    assert third and third[0].surface == "ilinniartippaasi" and third[0].label == "1Sg → 3Sg"
+    assert all(a.slot == "person" for a in alts)
+
+
+@needs_models
+def test_alternatives_generate_and_differ(fst, teach_graph):
+    _, g = teach_graph
+    for e in g.edges:
+        if e.kind == "replace":
+            src, dst = g.node(e.src), g.node(e.dst)
+            assert fst.generate(dst.analysis)
+            assert dst.surface.lower() != src.surface.lower()
+
+
+@needs_models
+def test_branch_final_only(fst):
+    stages = breakdown(TEACH, fst)
+    g = build_graph(stages, fst, ["person", "obj"], branch_final_only=True)
+    assert {e.src for e in g.edges if e.kind == "replace"} == {stages[-1].surface.lower()}
+
+
+@needs_models
+def test_noun_slots(fst):
+    analysis = fst.analyse("illu")[0][0]
+    assert "person" not in filled_slots(analysis)
+    alts = alternatives(analysis, fst, filled_slots(analysis))
+    assert "illut" in [a.surface for a in alts]
+
+
+@needs_models
+def test_inner_noun_varies_final_verb(fst):
+    analysis = fst.analyse("Nuummiippunga")[0][0]
+    alts = alternatives(analysis, fst, ["person"])
+    assert "Nuummiippoq" in [a.surface for a in alts]
+
+
+@needs_models
+def test_layout_spine_vertical_alternatives_horizontal(teach_graph):
+    _, g = teach_graph
+    spine = g.spine
+    assert all(n.x == 0 for n in spine)
+    assert [n.y for n in spine] == sorted({n.y for n in spine})
+    rows = {n.id: n.y for n in spine}
+    for e in g.edges:
+        if e.kind == "replace":
+            dst = g.node(e.dst)
+            assert dst.x != 0 and dst.x % COL_W == 0
+            assert dst.y == rows[e.src] + DROP
+
+
+# -- no models needed -----------------------------------------------------------
+
+class FakeFST:
+    FORMS = {
+        "illu+N+Abs+Sg": "illu",
+        "illu+N+Abs+Pl": "illut",
+        "illu+N+Lok+Sg": "illumi",
+    }
+
+    def generate(self, analysis):
+        return [self.FORMS[analysis]] if analysis in self.FORMS else []
+
+
+def test_fake_graph_and_html():
+    stages = [Stage("word", "illu", "illu+N+Abs+Sg", ["illu", "N", "Abs", "Sg"])]
+    g = build_graph(stages, FakeFST(), ["number", "case"])
+    assert sorted(n.surface for n in g.nodes) == ["illu", "illumi", "illut"]
+    xs = sorted(n.x for n in g.nodes)
+    assert xs == [-COL_W, 0, COL_W]
+    html = to_pyvis_html(g, {"illu": "house"})
+    for n in g.nodes:
+        assert n.surface in html
+    assert ("Sg → Pl" in html or "Sg \\u2192 Pl" in html) and "house" in html
+
+
+@needs_models
+def test_readings_overlap(fst):
+    word = "Ilinniartissavassilu"
+    readings = [a for a, _ in fst.analyse(word)]
+    assert len(readings) > 1
+    spines = [breakdown(a, fst, word=word) for a in readings]
+    g = build_graph(spines[0], fst, ["person", "obj"], word=word, other_readings=spines[1:])
+
+    surfaces = [n.surface.lower() for n in g.nodes]
+    assert len(surfaces) == len(set(surfaces))           # every word appears once
+    final = g.node(word.lower())
+    assert final.readings == list(range(len(spines)))    # all readings end in the same node
+    assert len(final.analyses) == len(set(readings))
+    for r, spine in enumerate(spines):                    # each path follows its breakdown
+        assert [n.surface.lower() for n in g.path(r)] == [s.surface.lower() for s in spine]
+
+    # steps shared by readings are one edge, labelled with each reading's morphemes
+    step = g.edge("ilinniartip-", "ilinniartippassi")
+    assert step and "+Ind+1Pl+2PlO" in step.label and "+Ind+1Sg+2PlO" in step.label
+
+    # words only other readings reach sit in columns right of the main spine and its alternatives
+    main_right = max(n.x for n in g.nodes if n.column == 0)
+    others = [n for n in g.nodes if n.column > 0]
+    assert others and all(n.x > main_right and 0 not in n.readings for n in others)
+    assert all(n.y == n.row * ROW_H for n in others)
+    assert g.headers[0][0] == f"Readings 1–{len(spines)}"
+
+
+def test_readings_label():
+    assert readings_label([2]) == "Reading 2"
+    assert readings_label([1, 2]) == "Readings 1, 2"
+    assert readings_label([4, 1, 2, 3, 6]) == "Readings 1–4, 6"
+
+
+def test_fake_readings_merge():
+    # two readings of "illut" (fake): the second reaches the same word via another stem
+    a = [Stage("word", "illu", "illu+N+Abs+Sg", ["illu", "N", "Abs", "Sg"]),
+         Stage("word", "illut", "illu+N+Abs+Pl", ["Pl"])]
+    b = [Stage("stem", "x-", "x", ["x"]),
+         Stage("word", "illut", "x+N+Abs+Pl", ["N", "Abs", "Pl"])]
+    g = build_graph(a, FakeFST(), [], other_readings=[b])
+    assert sorted(n.surface for n in g.nodes) == ["illu", "illut", "x-"]
+    assert g.node("illut").readings == [0, 1]
+    assert g.node("illut").analyses == ["illu+N+Abs+Pl", "x+N+Abs+Pl"]
+    assert g.node("x-").column == 1 and g.node("illut").column == 0
+
+
+def test_add_label():
+    assert add_label(["SSA", "Der/vv"]) == "+SSA"
+    assert add_label(["V", "Ind", "1Sg"]) == "+Ind+1Sg"
+    assert add_label(["Gram/IV"]) == ""
+
+
+@needs_models
+@pytest.mark.parametrize("word", ["Ilinniartissavassilu", "illulugooq"])
+def test_page_runs(word):
+    from streamlit.testing.v1 import AppTest
+
+    at = AppTest.from_file("pages/2_Alternative_breakdown.py", default_timeout=120)
+    at.query_params["lookup"] = word
+    at.run()
+    assert not at.exception
+    assert at.multiselect[0].value

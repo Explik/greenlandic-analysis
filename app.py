@@ -72,7 +72,8 @@ with st.sidebar:
         "2. **Generate back** feeds the chosen analysis to the generator.\n"
         "3. **Generator** exposes each grammatical slot as a dropdown "
         "(like Oqaasileriffik's *lookdown*) so you can build new forms.\n\n"
-        "The **Breakdown** page builds a word up stage by stage, with translations."
+        "The **Breakdown** page builds a word up stage by stage, with translations. "
+        "**Alternative breakdown** draws it as a graph, with alternative endings and readings."
     )
     version_file = MODELS_DIR / "VERSION"
     if version_file.exists():

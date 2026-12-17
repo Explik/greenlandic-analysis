@@ -5,4 +5,5 @@ requests>=2.31
 python-dotenv>=1.0
 google-auth>=2.20
 pandas>=2.0
+pyvis>=0.3
 pytest>=8

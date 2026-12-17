@@ -6,6 +6,7 @@ import streamlit as st
 from scripts.download_models import download_models, models_present
 
 from . import tags as T
+from . import translate as tr
 from .fst import KalFST
 
 DEFAULT_WORD = "Ilinniartissavassilu"
@@ -47,3 +48,30 @@ def load_fst_or_stop() -> KalFST:
 def initial_word() -> str:
     """Word to pre-fill: ?lookup=… beats the word last used on another page."""
     return st.query_params.get("lookup") or st.session_state.get("word") or DEFAULT_WORD
+
+
+# --------------------------------------------------------------------------
+# Google Translate (Application Default Credentials)
+# --------------------------------------------------------------------------
+
+TARGETS = {"en": "English", "da": "Danish"}
+
+
+@st.cache_resource(show_spinner=False)
+def translation_session():
+    """Session authorised with Application Default Credentials (not cached on failure)."""
+    return tr.get_session()
+
+
+@st.cache_data(show_spinner=False, max_entries=2000)
+def cached_translate(texts: tuple[str, ...], target: str) -> list[str]:
+    return tr.translate(list(texts), translation_session(), target=target)
+
+
+def translations_for(texts: list[str], target: str) -> tuple[list[str] | None, str | None]:
+    """Return (translations, message). translations is None when unavailable."""
+    try:
+        with st.spinner("Translating with Google Translate …"):
+            return cached_translate(tuple(texts), target), None
+    except (tr.TranslationError, OSError) as exc:
+        return None, f"Google Translate unavailable: {exc} Showing grammatical descriptions instead."

@@ -1,4 +1,4 @@
-"""Breakdown page: build a word up stage by stage, with translations."""
+"""Breakdown table page: build a word up stage by stage, with translations."""
 from __future__ import annotations
 
 import sys
@@ -12,14 +12,14 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from kal.breakdown import breakdown, describe  # noqa: E402
 from kal.ui import TARGETS, analyse, initial_word, load_fst_or_stop, translations_for  # noqa: E402
 
-st.set_page_config(page_title="Word breakdown", page_icon="🪜", layout="wide")
+st.set_page_config(page_title="Breakdown table", page_icon="🪜", layout="wide")
 
 
 # --------------------------------------------------------------------------
 # Page
 # --------------------------------------------------------------------------
 
-st.title("Word breakdown")
+st.title("Breakdown table")
 st.caption(
     "Peels morphemes off the analysis and regenerates every intermediate word with the "
     "giella-kal generator, showing how the word is built up stage by stage."

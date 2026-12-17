@@ -226,7 +226,7 @@ def test_add_label():
 def test_page_runs(word):
     from streamlit.testing.v1 import AppTest
 
-    at = AppTest.from_file("pages/2_Alternative_breakdown.py", default_timeout=120)
+    at = AppTest.from_file("pages/2_Breakdown_map.py", default_timeout=120)
     at.query_params["lookup"] = word
     at.run()
     assert not at.exception

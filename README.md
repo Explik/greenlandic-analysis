@@ -8,7 +8,7 @@ A Streamlit app for West Greenlandic morphology, built on the
 2. **Generate back.** Feeds the chosen analysis to the generator and checks that it gives back the original word.
 3. **Generator.** Shows each grammatical slot as a dropdown, like Oqaasileriffik's [lookdown](https://oqaasileriffik.gl/en/langtech/lookdown/?type=verb). The slots are stem, derivational affixes, mood, subject, object, case, number, possessor and clitic. Changing a dropdown generates the new word.
 
-4. **Breakdown** (separate page, in the sidebar). Removes morphemes from the analysis one at a time and regenerates each intermediate word, building a table like this:
+4. **Breakdown table** (separate page, in the sidebar). Removes morphemes from the analysis one at a time and regenerates each intermediate word, building a table like this:
 
    | Stage | New information |
    | --- | --- |
@@ -19,7 +19,7 @@ A Streamlit app for West Greenlandic morphology, built on the
 
    The "New information" column comes from Google Translate, Greenlandic → English or Danish. Bare stems (*ilinniartip-*) can't be translated, so their citation form (*ilinniartippaa*) is sent instead. Without Google credentials, the column shows a grammatical description of what each stage adds. The column can be edited, and the table can be downloaded as CSV.
 
-5. **Alternative breakdown** (separate page). Shows the breakdown as an interactive graph (pyvis). The first (most likely) reading's stages run down a vertical spine; solid arrows add a morpheme (`+SSA`, `+LU`). Each stage branches sideways into alternative words that swap one ending, such as subject `1Pl → 3Sg` (*Ilinniartippassi* → *Ilinniartippaasi*), object, mood, case, number, possessor or the last clitic. Only forms the generator accepts are shown. The variations are broken down too, and variations that build on each other are linked (*Ilinniartippaasi* +SSA → *Ilinniartissavaasi* +LU → *Ilinniartissavaasilu*), so each chain runs down its own lane beside the original word. The word's other readings are drawn too. Each word appears once, so where readings pass through the same words their spines overlap, and words only other readings reach go in columns to the right, with alternative endings of their own. Each word is a two-part card: the Greenlandic word on top and its translation below (without Google credentials: what the stage adds, or which ending was swapped). Hover a word for its analyses. The alternatives are also listed in a table that can be downloaded as CSV.
+5. **Breakdown map** (separate page). Shows the breakdown as an interactive graph (pyvis). The first (most likely) reading's stages run down a vertical spine; solid arrows add a morpheme (`+SSA`, `+LU`). Each stage branches sideways into alternative words that swap one ending, such as subject `1Pl → 3Sg` (*Ilinniartippassi* → *Ilinniartippaasi*), object, mood, case, number, possessor or the last clitic. Only forms the generator accepts are shown. The variations are broken down too, and variations that build on each other are linked (*Ilinniartippaasi* +SSA → *Ilinniartissavaasi* +LU → *Ilinniartissavaasilu*), so each chain runs down its own lane beside the original word. The word's other readings are drawn too. Each word appears once, so where readings pass through the same words their spines overlap, and words only other readings reach go in columns to the right, with alternative endings of their own. Each word is a two-part card: the Greenlandic word on top and its translation below (without Google credentials: what the stage adds, or which ending was swapped). Hover a word for its analyses. The alternatives are also listed in a table that can be downloaded as CSV.
 
 ## Setup
 
@@ -33,7 +33,7 @@ streamlit run app.py
 
 The transducers are read with [pyhfst](https://pypi.org/project/pyhfst/), a pure-Python HFST optimized-lookup reader. No native HFST install is needed, so the app also runs on Windows.
 
-### Google Translate (optional, for the Breakdown page)
+### Google Translate (optional, for the Breakdown table page)
 
 Translation uses the Cloud Translation API (v2 REST) and authenticates with **Application Default Credentials**. No API key is needed:
 
@@ -58,7 +58,7 @@ You can link straight to a word: `http://localhost:8501/?lookup=illumi`.
 | --- | --- |
 | `app.py` | The Streamlit UI |
 | `kal/fst.py` | Loads the transducers; provides `analyse()` and `generate()` |
-| `pages/1_Breakdown.py` | The stage-by-stage breakdown page |
+| `pages/1_Breakdown_table.py` | The stage-by-stage breakdown page |
 | `kal/breakdown.py` | Breakdown algorithm: peels off morphemes and regenerates each stage |
 | `kal/translate.py` | Google Cloud Translation v2 client (Application Default Credentials) |
 | `kal/ui.py` | Cached loaders shared by both pages |

@@ -1,4 +1,4 @@
-"""Alternative breakdown page: the build-up of a word as a graph, with alternative endings."""
+"""Breakdown map page: the build-up of a word as a graph, with alternative endings."""
 from __future__ import annotations
 
 import sys
@@ -15,7 +15,7 @@ from kal.breakdown import breakdown, describe  # noqa: E402
 from kal.graph import SLOTS, build_graph, filled_slots, readings_label, to_pyvis_html, word_key  # noqa: E402
 from kal.ui import TARGETS, analyse, generate, initial_word, load_fst_or_stop, translations_for  # noqa: E402
 
-st.set_page_config(page_title="Alternative breakdown", page_icon="🕸️", layout="wide")
+st.set_page_config(page_title="Breakdown map", page_icon="🕸️", layout="wide")
 
 GRAPH_HEIGHT = 680
 
@@ -32,7 +32,7 @@ class CachedGenerator:
 # Page
 # --------------------------------------------------------------------------
 
-st.title("Alternative breakdown")
+st.title("Breakdown map")
 st.caption(
     "The first reading's stage-by-stage build-up runs down the middle (solid arrows add a "
     "morpheme). Each stage branches sideways into alternative words that swap one ending "

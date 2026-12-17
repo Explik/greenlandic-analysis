@@ -88,7 +88,7 @@ def test_breakdown_page_fallback_without_translation():
     from kal import translate as tr
 
     with mock.patch.object(tr, "get_session", side_effect=tr.TranslationError("no ADC.")):
-        at = AppTest.from_file("pages/1_Breakdown.py", default_timeout=60)
+        at = AppTest.from_file("pages/1_Breakdown_table.py", default_timeout=60)
         at.run()
         assert not at.exception
         at.radio[0].set_value(1).run()  # the 1Sg reading
@@ -105,7 +105,7 @@ def test_breakdown_page_with_translation():
     from kal import translate as tr
 
     with mock.patch.object(tr, "get_session", return_value=_fake_session()):
-        at = AppTest.from_file("pages/1_Breakdown.py", default_timeout=60)
+        at = AppTest.from_file("pages/1_Breakdown_table.py", default_timeout=60)
         at.query_params["lookup"] = "sulisinnaanngilaq"
         at.run()
     assert not at.exception

@@ -7,4 +7,5 @@ google-auth>=2.20
 pandas>=2.0
 pyvis>=0.3
 networkx>=3.0
+openai>=1.40
 pytest>=8

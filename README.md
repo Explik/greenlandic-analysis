@@ -20,6 +20,16 @@ A Streamlit app for West Greenlandic morphology, built on the
    The "New information" column comes from Google Translate, Greenlandic → English or Danish. Bare stems (*ilinniartip-*) can't be translated, so their citation form (*ilinniartippaa*) is sent instead. Without Google credentials, the column shows a grammatical description of what each stage adds. The column can be edited, and the table can be downloaded as CSV.
 
 5. **Breakdown map** (separate page). Shows the breakdown as an interactive graph (pyvis). The first (most likely) reading's stages run down a vertical spine; solid arrows add a morpheme (`+SSA`, `+LU`). Each stage branches sideways into alternative words that swap one ending, such as subject `1Pl → 3Sg` (*Ilinniartippassi* → *Ilinniartippaasi*), object, mood, case, number, possessor or the last clitic. Only forms the generator accepts are shown. The variations are broken down too, and variations that build on each other are linked (*Ilinniartippaasi* +SSA → *Ilinniartissavaasi* +LU → *Ilinniartissavaasilu*), so each chain runs down its own lane beside the original word. Each variation is also mutated once more, and where that gives a word already on the map the two are linked (*Ilinniartippara* ── `3SgO → 3PlO` ── *Ilinniartippakka*). The map is drawn free-form by default: a force-directed layout (networkx) that pins the readings' starts (marked START) at the top and the word (marked END) at the bottom. A *Columns* layout keeps the variations in rows below their stages. The word's other readings are drawn too. Each word appears once, so where readings pass through the same words their spines overlap, and words only other readings reach go in columns to the right, with alternative endings of their own. Each word is a two-part card: the Greenlandic word on top and its translation below (without Google credentials: what the stage adds, or which ending was swapped). Hover a word for its analyses. Below the map, a table lists every form on it, one row per word: its role (start, stage, alternative or end), the word it comes from and the change that leads to it, the translation, the readings it belongs to, how many links it has, and its analyses. The table can be downloaded as CSV.
+6. **Breakdown RAG** (separate page). Gives a short breakdown for a learner, written by an OpenAI model. It takes a sentence or a single word. For each word, the transducers first retrieve candidate forms: the breakdown stages, alternatives that swap one ending, and the word with one derivational affix dropped. Google translations are added as hints when credentials exist. The model then chooses which candidates a learner needs and glosses each one. It can also add up to two contrasting forms per word. It refers to candidates by id, so every Greenlandic form shown comes from the generator, not the model:
+
+   ```
+   - biili = car
+   - biileqar- = have a car
+   - biileqarnanga = I don't have a car
+   - biileqarpunga = I have a car (contrast)
+   ```
+
+   Below the breakdown are the candidates sent to the model, with the ones it chose marked, and its raw JSON response. The breakdown can be downloaded as Markdown.
 
 ## Setup
 
@@ -50,6 +60,18 @@ GOOGLE_CLOUD_PROJECT=your-gcp-project-id
 
 If no credentials are available, the "New information" column falls back to grammatical descriptions.
 
+### OpenAI (required for the Breakdown RAG page)
+
+Put your API key in `.env`. You can also set the default model there; without it the page uses `gpt-4.1-mini`, and the model can be changed in the page's sidebar:
+
+```dotenv
+# .env
+OPENAI_API_KEY=sk-...
+OPENAI_MODEL=gpt-4.1-mini
+```
+
+Without a key, the page shows an error and lists the candidates it would have sent to the model.
+
 You can link straight to a word: `http://localhost:8501/?lookup=illumi`.
 
 ## Layout
@@ -61,7 +83,9 @@ You can link straight to a word: `http://localhost:8501/?lookup=illumi`.
 | `pages/1_Breakdown_table.py` | The stage-by-stage breakdown page |
 | `kal/breakdown.py` | Breakdown algorithm: peels off morphemes and regenerates each stage |
 | `kal/translate.py` | Google Cloud Translation v2 client (Application Default Credentials) |
-| `kal/ui.py` | Cached loaders shared by both pages |
+| `pages/3_Breakdown_RAG.py` | The learner breakdown page (OpenAI) |
+| `kal/rag.py` | Retrieves candidate forms, builds the prompt, calls OpenAI and turns its answer into the breakdown |
+| `kal/ui.py` | Cached loaders shared by all pages |
 | `kal/tags.py` | Tag inventory and English glosses; `parse()` / `assemble()` convert between analysis strings and structured slots |
 | `scripts/download_models.py` | Downloads the giella-kal models |
 | `tests/` | Round-trip tests (analyse → parse → assemble → generate) and headless UI tests |

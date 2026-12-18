@@ -3,12 +3,16 @@
 A Streamlit app for West Greenlandic morphology, built on the
 [giella-kal](https://github.com/giellalt/lang-kal) finite-state transducers.
 
+The home page (`app.py`) describes each page and links to it. The pages are listed in the sidebar.
+
+**Reverse lookup** (`pages/0_Reverse_lookup.py`) has three sections:
+
 1. **Analyse.** Splits a word into its root, derivational affixes, inflection and clitics, like Oqaasileriffik's [lookup](https://oqaasileriffik.gl/en/langtech/lookup/). For example:
    `Ilinniartissavassilu` → `ilinniar+Gram/IV+TIP+Der/vv+Gram/TV+SSA+Der/vv+V+Ind+1Pl+2PlO+LU`
 2. **Generate back.** Feeds the chosen analysis to the generator and checks that it gives back the original word.
 3. **Generator.** Shows each grammatical slot as a dropdown, like Oqaasileriffik's [lookdown](https://oqaasileriffik.gl/en/langtech/lookdown/?type=verb). The slots are stem, derivational affixes, mood, subject, object, case, number, possessor and clitic. Changing a dropdown generates the new word.
 
-4. **Breakdown table** (separate page, in the sidebar). Removes morphemes from the analysis one at a time and regenerates each intermediate word, building a table like this:
+4. **Breakdown table** (separate page). Removes morphemes from the analysis one at a time and regenerates each intermediate word, building a table like this:
 
    | Stage | New information |
    | --- | --- |
@@ -72,13 +76,14 @@ OPENAI_MODEL=gpt-4.1-mini
 
 Without a key, the page shows an error and lists the candidates it would have sent to the model.
 
-You can link straight to a word: `http://localhost:8501/?lookup=illumi`.
+You can link straight to a word: `http://localhost:8501/Reverse_lookup?lookup=illumi`.
 
 ## Layout
 
 | Path | Purpose |
 | --- | --- |
-| `app.py` | The Streamlit UI |
+| `app.py` | Home page: describes each page and links to it |
+| `pages/0_Reverse_lookup.py` | The analyser and generator page |
 | `kal/fst.py` | Loads the transducers; provides `analyse()` and `generate()` |
 | `pages/1_Breakdown_table.py` | The stage-by-stage breakdown page |
 | `kal/breakdown.py` | Breakdown algorithm: peels off morphemes and regenerates each stage |

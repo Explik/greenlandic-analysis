@@ -9,6 +9,7 @@ pytestmark = pytest.mark.skipif(not ANALYSER_PATH.exists(), reason="models not d
 
 def run(word=None):
     at = AppTest.from_file("app.py", default_timeout=60)
+    at.switch_page("pages/0_Reverse_lookup.py")  # via the main script, so page links resolve
     if word:
         at.query_params["lookup"] = word
     return at.run()
@@ -59,6 +60,13 @@ def test_remove_and_add_affix():
     add.click().run()
     assert not at.exception
     assert "+NIAR+Der/vv+" in build_string(at)
+
+
+def test_home_page_lists_every_page():
+    at = AppTest.from_file("app.py", default_timeout=60).run()
+    assert not at.exception
+    labels = [e.proto.label.strip("*") for e in at.get("page_link")]
+    assert labels == ["Reverse lookup", "Breakdown table", "Breakdown map", "Breakdown RAG"]
 
 
 def test_unknown_word():

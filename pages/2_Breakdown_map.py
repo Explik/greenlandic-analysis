@@ -92,7 +92,7 @@ link_variations = o3.checkbox(
 link_mutations = o3.checkbox(
     "Link variations to each other", value=True,
     help="Swap one ending of each variation once more, and where that gives a word already "
-         "on the map, link the two (e.g. Ilinniartippaasi ── 3Sg → 1Pl ── Ilinniartipparsi).")
+         "on the map, link the two (e.g. Ilinniartippara ── 3SgO → 3PlO ── Ilinniartippakka).")
 other_idx = [i for i in range(len(readings)) if i != idx]
 show_readings = o3.checkbox(
     "Show other readings as spines", value=True, disabled=not other_idx,
@@ -165,31 +165,62 @@ components.html(to_pyvis_html(graph, tooltips, height=GRAPH_HEIGHT, subtitles=su
                 height=GRAPH_HEIGHT)
 
 # --------------------------------------------------------------------------
-# Table of alternatives
+# Table of forms: one row per node on the map
 # --------------------------------------------------------------------------
 
 translated = dict(zip((n.id for n in graph.nodes), translations)) if translations else {}
 surface = {n.id: n.surface for n in graph.nodes}
-rows = [{
-    "Stage": surface[e.src],
-    "Ending changed": SLOTS[e.slot][0],
-    "Change": e.label,
-    "Alternative": surface[e.dst],
-    "Translation": translated.get(e.dst, ""),
-    "Analysis": graph.node(e.dst).analysis,
-} for e in graph.edges if e.kind == "replace"]
+starts, ends = set(graph.starts), set(graph.ends)
 
-st.subheader("Alternatives")
-if rows:
-    df = pd.DataFrame(rows)
-    if not translations:
-        df = df.drop(columns="Translation")
-    st.dataframe(df, hide_index=True, use_container_width=True)
-    st.download_button(
-        "Download CSV",
-        df.to_csv(index=False).encode("utf-8"),
-        file_name=f"alternatives-{word}.csv",
-        mime="text/csv",
-    )
-else:
-    st.write("No alternatives: choose endings to vary above.")
+
+def role(n) -> str:
+    if n.id in ends:
+        return "End"
+    if n.id in starts:
+        return "Start"
+    return "Alternative" if n.kind == "alt" else "Stage"
+
+
+def change(n) -> str:
+    """How the form is reached: the swap that made an alternative, or the
+    morphemes the step into a stage adds."""
+    if n.kind == "alt":
+        new = n.change.split(" → ")[-1]
+        gloss = T.gloss(new) or new
+        return f"{n.change} ({gloss})"
+    adds = [e.label for e in graph.edges if e.kind == "add" and e.dst == n.id and e.label]
+    return " / ".join(dict.fromkeys(adds))
+
+
+def from_(n) -> str:
+    if n.kind == "alt":
+        return surface.get(n.source, "")
+    return ", ".join(dict.fromkeys(surface[e.src] for e in graph.edges
+                                   if e.kind == "add" and e.dst == n.id))
+
+
+rows = [{
+    "Form": n.surface,
+    "Role": role(n),
+    "From": from_(n),
+    "Change": change(n),
+    "Translation": translated.get(n.id, ""),
+    "Description": grammar.get(n.id, "") if n.kind != "alt" else "",
+    "Readings": readings_label([numbers[r] for r in n.readings]) if n.readings else "",
+    "Links": sum(e.kind == "link" and n.id in (e.src, e.dst) for e in graph.edges),
+    "Analysis": " | ".join(n.analyses or [n.analysis]),
+} for n in graph.nodes]
+
+st.subheader("Forms")
+df = pd.DataFrame(rows)
+if not translations:
+    df = df.drop(columns="Translation")
+if not link_mutations:
+    df = df.drop(columns="Links")
+st.dataframe(df, hide_index=True, use_container_width=True)
+st.download_button(
+    "Download CSV",
+    df.to_csv(index=False).encode("utf-8"),
+    file_name=f"forms-{word}.csv",
+    mime="text/csv",
+)

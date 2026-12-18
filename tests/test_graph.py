@@ -241,6 +241,11 @@ def test_page_runs(word):
     at.run()
     assert not at.exception
     assert at.multiselect[0].value
+    # the forms table: one row per word on the map, ending in the word itself
+    forms = at.dataframe[0].value
+    assert len(forms) == forms["Form"].str.lower().nunique()
+    assert forms.loc[forms["Role"] == "End", "Form"].str.lower().tolist() == [word.lower()]
+    assert {"Stage", "Alternative"} <= set(forms["Role"])
 
 
 # -- links between variations and the free-form layout ---------------------------

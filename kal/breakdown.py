@@ -251,6 +251,12 @@ def breakdown(analysis: str, fst: Generator, word: str | None = None,
         w, toks = found
         if stages and stages[-1].kind == "word" and stages[-1].surface.lower() == w.lower():
             continue
+        if k != base and stages and stages[-1].kind == "stem" and toks == prefixes[k] + infl:
+            # an affix added to a bare stem (e.g. najugaq- + QAR): show the new
+            # stem (najugaqar-) before the word built on it
+            stem, citation = stem_surface(prefixes[k], nominal(k), fst)
+            if stem.rstrip("-").lower() not in (w.lower(), stages[-1].surface.rstrip("-").lower()):
+                add("stem", stem, prefixes[k], citation)
         add("word", w, toks)
 
     full = prefixes[-1] + infl

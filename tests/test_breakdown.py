@@ -43,6 +43,7 @@ def test_show_all_stems_includes_root(fst):
     ("illulugooq", ["illu", "illulu", "illulugooq"]),
     ("Nuummiippunga", ["Nuummi", "Nuummiippunga"]),
     ("illu", ["illu"]),
+    ("najugaqarpunga", ["najor-", "najorpunga", "najugaq-", "najugaqar-", "najugaqarpunga"]),
 ])
 def test_other_words(fst, word, expected):
     analysis = fst.analyse(word)[0][0]

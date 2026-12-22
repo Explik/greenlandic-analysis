@@ -40,11 +40,10 @@ The home page (`app.py`) describes each page and links to it. The pages are list
    | Form | Translation | Ending | Meaning of the ending | Note |
    | --- | --- | --- | --- | --- |
    | ház | house | | | |
-   | házak | houses | -ak | plural | |
-   | házaim | my houses | -k → -im | my | |
+   | házaim | my houses | -aim | plural; my | |
    | házaimban | in my houses | -ban | inessive: in | -ban/-ben: back vowels → -ban |
 
-   An Apertium analysis lists grammatical features, not morphemes in order (`ház<n><pl><ine><px1sg>`). So each part of speech has slots (number, case, possessor, tense, person …) with a default value (`<sg>`, `<nom>`, present 3rd person). The word starts from its base form and switches its slots to their own values in written order (number, then possessor, then case). An ending whose intermediate form does not generate is merged into the next step.
+   An Apertium analysis lists grammatical features, not morphemes in order (`ház<n><pl><ine><px1sg>`). So each part of speech has slots (number, case, possessor, tense, person …) with a default value (`<sg>`, `<nom>`, present 3rd person). The word starts from its base form and switches its slots to their own values in written order (number, then possessor, then case). An ending whose intermediate form does not generate is merged into the next step. Endings that form one unit are merged too, such as the Hungarian possessed plural (plural + possessor: *-aim* "my … (plural)") and a verb's person ending.
 
    * **Translation:** *Auto* asks Google Translate first, then an OpenAI model for the steps Google left empty or copied unchanged. *Google* or *LLM* can also be chosen on their own. The LLM is given each step's form, analysis and ending, so its glosses stay consistent. The English column can be edited.
    * **Hungarian** sound changes are explained, for example *bot* + *-val* → *bottal* ("v assimilates to the final t"), *kéz* → *kézzel*, *toll* → *tollal*, *alma* → *almával* (final a lengthens), and vowel harmony (*-ban/-ben*). Apertium's Hungarian paradigms produce some wrong forms (*botkal* next to *bottal*), so every Hungarian form is checked with the LibreOffice Hunspell dictionary. A form the generator got wrong is replaced by the rule-built form when the dictionary accepts it (marked *corrected*). A form nothing confirms is marked *unverified*.
@@ -54,7 +53,7 @@ The home page (`app.py`) describes each page and links to it. The pages are list
    * **Ending notation.** The learner breakdown starts with the word's original endings, after the convention used for Greenlandic (`Qaqortoq+MIU`, `Qaqortoq-U{+vuq}`, `{±mi}`): **+** the ending is simply added (also when the stem changes, as in /kéz +ek/), **-** it eats the stem's last consonant (or Georgian's nominative -ი), **±** the ending itself changes (assimilation: -val/-vel, -vá/-vé, the subjunctive -j-). Hungarian *-val/-vel* and *-vá/-vé* are shown as written before assimilation, so the sound change is visible:
 
      ```
-     /ház +ak -im +ban/ → házaimban
+     /ház +aim +ban/ → házaimban
      /bot ±val/ → bottal
      /alma +k/ → almák
      /kéz +ek/ → kezek

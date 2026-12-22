@@ -1,6 +1,6 @@
 """Build a word up one ending at a time.
 
-An Apertium analysis such as ``ház<n><pl><ine><px1sg>`` is split into its
+An Apertium analysis such as ``ház<n><pl><ine>`` is split into its
 lemma, head tags (part of speech) and ending tags. Starting from the base form
 (every slot at its default: ``ház<n><sg><nom>`` → *ház*), the word's own
 endings are switched on one at a time in written order, and each intermediate
@@ -8,11 +8,11 @@ analysis is regenerated::
 
     ház          (base)
     házak        + -ak     plural
-    házaim       -k → -im  my
-    házaimban    + -ban    inessive: in
+    házakban     + -ban    inessive: in
 
 A tag whose intermediate form does not generate (or adds nothing visible) is
-merged into the next step.
+merged into the next step, and a language may merge endings that form one unit
+(Hungarian plural + possessor: ház → házaim, /ház +aim/).
 """
 from __future__ import annotations
 
@@ -171,7 +171,7 @@ def notation_ending(prev: str, cur: str, lang: Language, added: list[str], strip
 
 
 def notation(steps: list[Step]) -> str:
-    """``/ház +ak -im +ban/ → házaimban``: the base form, its endings, the word."""
+    """``/ház +aim +ban/ → házaimban``: the base form, its endings, the word."""
     if not steps:
         return ""
     parts = [steps[0].form.rstrip("-")] + [s.notation for s in steps[1:] if s.notation]

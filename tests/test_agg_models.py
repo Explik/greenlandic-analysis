@@ -92,7 +92,8 @@ def test_hungarian_stem_changes_in_notation():
     m, lang = morph("hun"), LANGUAGES["hun"]
     check = load_checker(lang.model_dir / "hu_HU")
     for word, expected in [("kezek", "/kéz +ek/ → kezek"), ("lovat", "/ló +at/ → lovat"),
-                           ("majmok", "/majom +ok/ → majmok"), ("házaimban", "/ház +ak -im +ban/ → házaimban"),
+                           ("majmok", "/majom +ok/ → majmok"), ("házaimban", "/ház +aim +ban/ → házaimban"),
+                           ("könyveimet", "/könyv +eim +et/ → könyveimet"), ("házakban", "/ház +ak +ban/ → házakban"),
                            ("ültettem", "/ültet +t +em/ → ültettem"), ("olvastam", "/olvas +t +am/ → olvastam"),
                            ("olvasom", "/olvas +om/ → olvasom"), ("ültetem", "/ültet +em/ → ültetem"),
                            ("olvasunk", "/olvas +unk/ → olvasunk"), ("olvasson", "/olvas ±jon/ → olvasson"),

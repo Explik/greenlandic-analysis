@@ -35,6 +35,21 @@ def test_explain(prev, cur, tags, expected):
     assert expected in hun.explain(prev, cur, tags, base=True)
 
 
+def test_plural_and_possessor_are_one_ending():
+    from agg.build import notation
+    gen = FakeMorph({
+        "ház<n><sg><nom>": ["ház"],
+        "ház<n><pl><nom>": ["házak"],
+        "ház<n><pl><nom><px1sg>": ["házaim"],
+        "ház<n><sg><nom><px1sg>": ["házam"],
+    })
+    steps = build_up("ház<n><pl><nom><px1sg>", HUNGARIAN, gen, word="házaim")
+    assert notation(steps) == "/ház +aim/ → házaim"
+    assert steps[1].tags_added == ["<pl>", "<px1sg>"]
+    steps = build_up("ház<n><sg><nom><px1sg>", HUNGARIAN, gen, word="házam")
+    assert notation(steps) == "/ház +am/ → házam"
+
+
 def test_no_stem_note_when_one_ending_replaces_another():
     assert hun.explain("házak", "házaim", ["<px1sg>"], base=False) == ""
     assert "stem" not in hun.explain("rész", "résszel", ["<ins>"], base=True)

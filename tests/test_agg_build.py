@@ -41,10 +41,11 @@ def test_hungarian_endings_follow_written_order():
         "ház<n><pl><ine><px1sg>": ["házaimban"],
     })
     steps = build_up("ház<n><pl><ine><px1sg>", HUNGARIAN, gen, word="házaimban")
-    assert forms(steps) == ["ház", "házak", "házaim", "házaimban"]
-    assert [s.tags_added for s in steps] == [[], ["<pl>"], ["<px1sg>"], ["<ine>"]]
-    assert [s.ending for s in steps] == ["", "-ak", "-k → -im", "-ban"]
-    assert steps[1].gloss == "plural" and steps[3].gloss == "inessive: in"
+    # plural + possessor are one Hungarian ending (the possessed plural -aim)
+    assert forms(steps) == ["ház", "házaim", "házaimban"]
+    assert [s.tags_added for s in steps] == [[], ["<pl>", "<px1sg>"], ["<ine>"]]
+    assert [s.ending for s in steps] == ["", "-aim", "-ban"]
+    assert steps[1].gloss == "plural; my" and steps[2].gloss == "inessive: in"
 
 
 def test_tag_that_does_not_generate_joins_the_next_step():
@@ -128,4 +129,4 @@ def test_notation_plus_minus_and_plus_minus():
         "ház<n><pl><ine><px1sg>": ["házaimban"],
     })
     steps = build_up("ház<n><pl><ine><px1sg>", HUNGARIAN, gen, word="házaimban")
-    assert notation(steps) == "/ház +ak -im +ban/ → házaimban"
+    assert notation(steps) == "/ház +aim +ban/ → házaimban"

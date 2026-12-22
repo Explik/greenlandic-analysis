@@ -303,6 +303,8 @@ def adjust(steps: list) -> list:
     building it up tag by tag gives wrong segments: olvas + ok - m (olvasom built on
     the indefinite olvasok). The person steps are merged into one: /olvas +om/.
 
+    Nouns: the plural and the possessor are one ending (/ház +aim/ → házaim).
+
     The conditional and the subjunctive are added together with the person ending
     (/olvas +nék/, /olvas ±juk/ → olvassuk), not built on their 3rd person form.
 
@@ -312,6 +314,7 @@ def adjust(steps: list) -> list:
     """
     from .build import Step   # build imports profiles, which imports this module
 
+    steps = _merge_plural_possessor(steps, Step)
     steps = _merge_person_steps(steps, Step)
     mood = next((i for i, s in enumerate(steps) if {"<cond>", "<subj>", "<imp>"} & set(s.tags_added)), None)
     if mood is not None and mood < len(steps) - 1:     # olvasna + ék → one ending: /olvas +nék/
@@ -332,6 +335,19 @@ def adjust(steps: list) -> list:
         Step(stem + "-", past.analysis, past.tags_added, kind="stem", status="lemma", note=note),
         Step(final.form, final.analysis, rest, status=final.status),
     ]
+
+
+def _merge_plural_possessor(steps: list, Step) -> list:
+    """Nouns: plural + possessor is one ending, the possessed plural -ai-/-ei-/-i-.
+
+    ház → házak → házaim would read /ház +ak -im/; merged it is /ház +aim/.
+    """
+    for i in range(1, len(steps) - 1):
+        cur, nxt = steps[i], steps[i + 1]
+        if "<pl>" in cur.tags_added and any(t.startswith("<px") for t in nxt.tags_added):
+            merged = Step(nxt.form, nxt.analysis, cur.tags_added + nxt.tags_added, status=nxt.status)
+            return steps[:i] + [merged] + steps[i + 2:]
+    return steps
 
 
 def _merge_person_steps(steps: list, Step) -> list:

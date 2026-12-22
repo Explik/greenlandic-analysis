@@ -94,3 +94,24 @@ def test_stems_are_translated_through_their_citation():
 def test_root_step_matches_the_words_case(table):
     steps = build_up("ateq+QAR+Der/nv+Gram/IV+V+Ind+3Sg", GREENLANDIC, FakeFst(), word="Ateqarpoq")
     assert steps[0].form == "Ateq"
+
+
+MIU_GEN = {
+    "Ivittuut+Prop+N+Abs+Sg": ["Ivittuut"],
+    "Ivittuut+Prop+MIU+Der/nn+N+Abs+Sg": ["Ivittoormiu"],
+    "Ivittuut+Prop+MIU+Der/nn+U+Der/nv+Gram/IV+V+Ind+3Sg": ["Ivittoormiuuvoq"],
+}
+
+
+class MiuFst(FakeFst):
+    def generate(self, analysis):
+        return MIU_GEN.get(analysis, [])
+
+
+def test_derived_stem_before_the_first_word_is_kept(monkeypatch):
+    # Ivittoormiu- cannot take the verb ending, but it is still its own step
+    monkeypatch.setattr(U, "table", lambda path=None: {**FORMS, "MIU+Der/nn": ["+miu"], "U+Der/nv": ["-u"]})
+    a = "Ivittuut+Prop+MIU+Der/nn+U+Der/nv+Gram/IV+V+Ind+3Sg"
+    steps = build_up(a, GREENLANDIC, MiuFst(), word="Ivittoormiuuvoq")
+    assert [s.form for s in steps] == ["Ivittuut-", "Ivittoormiu-", "Ivittoormiuu-", "Ivittoormiuuvoq"]
+    assert [s.notation for s in steps] == ["", "+MIU", "-U", "{+vuq}"]

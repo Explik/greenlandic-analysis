@@ -235,7 +235,9 @@ def breakdown(analysis: str, fst: Generator, word: str | None = None,
 
     for k in range(len(prefixes)):
         if k < base:
-            if show_all_stems:
+            # the bare root is skipped unless asked for, but a derived stem before the
+            # first word is kept (Ivittoormiu- between Ivittuut and Ivittoormiuuvoq)
+            if show_all_stems or k > 0:
                 add_stem(k)
             continue
         found = words[k]

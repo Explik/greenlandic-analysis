@@ -80,6 +80,25 @@ def v_form(prev: str, tag: str) -> str | None:
     return prev[: -len(cons)] + doubled(cons) + rest
 
 
+SHORTEN = {"á": "a", "é": "e", "í": "i", "ó": "o", "ő": "ö", "ú": "u", "ű": "ü"}
+
+
+def lengthened(prev: str, cur: str) -> bool:
+    """alma → almá…: final a/e lengthened before the ending."""
+    p, c = prev.lower(), cur.lower()
+    return (len(p) >= 1 and p[-1] in LENGTHEN and len(c) >= len(p)
+            and c[: len(p) - 1] == p[:-1] and c[len(p) - 1] == LENGTHEN[p[-1]])
+
+
+def shortened(prev: str, cur: str) -> bool:
+    """kéz → kez…: one stem vowel shortened before the ending."""
+    p, c = prev.lower(), cur.lower()
+    if len(c) < len(p):
+        return False
+    diff = [i for i in range(len(p)) if c[i] != p[i]]
+    return len(diff) == 1 and SHORTEN.get(p[diff[0]]) == c[diff[0]]
+
+
 def _tags(added: list[str]) -> list[str]:
     return [t.strip("<>") for t in added if t.startswith("<")]
 
@@ -112,8 +131,7 @@ def explain(prev: str, cur: str, added: list[str], base: bool = False) -> str:
     assimilated = False
     tags = _tags(added)
     p, c = prev.lower(), cur.lower()
-    lengthened = (len(p) >= 1 and p[-1] in LENGTHEN and len(c) >= len(p)
-                  and c[: len(p) - 1] == p[:-1] and c[len(p) - 1] == LENGTHEN[p[-1]])
+    is_lengthened = lengthened(prev, cur)
     for t in tags:
         if t in V_ENDINGS:
             back, front = V_ENDINGS[t]
@@ -134,14 +152,30 @@ def explain(prev: str, cur: str, added: list[str], base: bool = False) -> str:
             hit = next((v for v in variants if c.endswith(v)), None)
             if hit:
                 notes.append(f"{'/'.join('-' + v for v in variants)}: {harmony(prev)} vowels → -{hit}")
-    if lengthened:
+    if is_lengthened:
         notes.append(f"final {p[-1]} lengthens to {LENGTHEN[p[-1]]} before the ending")
     elif base and not assimilated and not c.startswith(p) and len(c) >= len(p):
-        seg = c[: len(p)]
-        diff = [i for i in range(len(p)) if seg[i] != p[i]]
-        shorten = {"á": "a", "é": "e", "í": "i", "ó": "o", "ő": "ö", "ú": "u", "ű": "ü"}
-        if len(diff) == 1 and shorten.get(p[diff[0]]) == seg[diff[0]]:
+        if shortened(prev, cur):
             notes.append(f"stem vowel shortens: {prev} → {cur[: len(p)]}-")
         else:
             notes.append(f"the stem changes before this ending ({prev} → {cur})")
     return "; ".join(notes)
+
+
+def underlying(prev: str, cur: str, added: list[str]) -> str | None:
+    """Notation for a step whose original ending the surface hides, else None.
+
+    -val/-vel and -vá/-vé are shown as written before assimilation (/bot ±val/ → bottal);
+    an ending after a lengthened or shortened stem vowel gets ± (/alma ±k/ → almák).
+    """
+    tags = _tags(added)
+    p, c = prev.lower(), cur.lower()
+    if len(tags) == 1 and len(added) == 1 and tags[0] in V_ENDINGS:
+        back, front = V_ENDINGS[tags[0]]
+        e = back if harmony(prev) == "back" else front
+        if c == p + e:
+            return "+" + e
+        return "±" + e
+    if lengthened(prev, cur) or (shortened(prev, cur) and not c.startswith(p)):
+        return "±" + cur[len(prev):]
+    return None

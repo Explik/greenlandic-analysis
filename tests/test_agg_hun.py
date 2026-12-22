@@ -75,3 +75,16 @@ def test_build_up_replaces_a_bad_generator_form():
     assert steps[1].status == "verified"
     assert "you entered botkal, which the spell checker rejects" in steps[1].note
     assert "v assimilates to the final t" in steps[1].note
+
+
+@pytest.mark.parametrize("prev,cur,tags,expected", [
+    ("ház", "házzal", ["<ins>"], "±val"),
+    ("toll", "tollal", ["<ins>"], "±val"),
+    ("alma", "almával", ["<ins>"], "±val"),
+    ("bot", "bottá", ["<tra>"], "±vá"),
+    ("alma", "almák", ["<pl>"], "±k"),
+    ("ház", "házban", ["<ine>"], None),
+    ("ház", "házammal", ["<px1sg>", "<ins>"], None),   # merged step: no single original ending
+])
+def test_underlying(prev, cur, tags, expected):
+    assert hun.underlying(prev, cur, tags) == expected

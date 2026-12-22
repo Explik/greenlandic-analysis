@@ -107,3 +107,23 @@ def test_final_form_prefers_the_input_word():
     gen = FakeMorph({"x<n><sg><nom>": ["x"], "x<n><pl><nom>": ["xa", "xb"]})
     steps = build_up("x<n><pl><nom>", HUNGARIAN, gen, word="xb")
     assert steps[-1].form == "xb"
+
+
+def test_notation_plus_minus_and_plus_minus():
+    from agg.build import notation, notation_ending
+    assert notation_ending("ház", "házak", HUNGARIAN, ["<pl>"]) == "+ak"
+    assert notation_ending("házak", "házaim", HUNGARIAN, ["<px1sg>"]) == "-im"      # eats the k
+    assert notation_ending("bot", "bottal", HUNGARIAN, ["<ins>"]) == "±val"         # assimilation
+    assert notation_ending("ház", "házzal", HUNGARIAN, ["<ins>"]) == "±val"
+    assert notation_ending("kéz", "kézzel", HUNGARIAN, ["<ins>"]) == "±vel"
+    assert notation_ending("alma", "almák", HUNGARIAN, ["<pl>"]) == "±k"            # lengthening
+    assert notation_ending("სახლი", "სახლები", GEORGIAN, ["<pl>"], strip="ი") == "-ები"
+    assert notation_ending("гэр", "гэрээс", MONGOLIAN, ["<abl>"]) == "+ээс"
+    gen = FakeMorph({
+        "ház<n><sg><nom>": ["ház"],
+        "ház<n><pl><nom>": ["házak"],
+        "ház<n><pl><nom><px1sg>": ["házaim"],
+        "ház<n><pl><ine><px1sg>": ["házaimban"],
+    })
+    steps = build_up("ház<n><pl><ine><px1sg>", HUNGARIAN, gen, word="házaimban")
+    assert notation(steps) == "/ház +ak -im +ban/ → házaimban"

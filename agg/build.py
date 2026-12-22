@@ -53,6 +53,7 @@ class Step:
     note: str = ""
     kind: str = "word"             # "stem" | "word"
     status: str = "generated"      # "generated" | "verified" | "corrected" | "unverified"
+    notation: str = ""             # the ending in learner notation: "+ak", "-im", "±val"
     translation: str | None = None
 
 
@@ -143,6 +144,34 @@ def ending(prev: str, cur: str, strip: str = "") -> tuple[str, bool]:
         return "-" + cur[len(prev):], stripped
     k = _common_prefix(prev, cur)
     return f"-{prev[k:]} → -{cur[k:]}", stripped
+
+
+def notation_ending(prev: str, cur: str, lang: Language, added: list[str], strip: str = "") -> str:
+    """The ending in learner notation, after the Greenlandic convention.
+
+    ``+E`` the ending is simply added; ``-E`` it eats the stem's last consonant (or a
+    default ending such as Georgian -ი); ``±E`` anything more involved (assimilation,
+    lengthening, a stem change). Languages may show the original ending (``±val``).
+    """
+    if lang.underlying:
+        n = lang.underlying(prev, cur, added)
+        if n:
+            return n
+    p, c = prev.lower(), cur.lower()
+    if c.startswith(p):
+        return "+" + cur[len(prev):]
+    cut = len(strip) if strip and p.endswith(strip) else (1 if p and p[-1] not in lang.vowels else 0)
+    if cut and c.startswith(p[:-cut]):
+        return "-" + cur[len(prev) - cut:]
+    return "±" + cur[_common_prefix(prev, cur):]
+
+
+def notation(steps: list[Step]) -> str:
+    """``/ház +ak -im +ban/ → házaimban``: the base form, its endings, the word."""
+    if not steps:
+        return ""
+    parts = [steps[0].form.rstrip("-")] + [s.notation for s in steps[1:] if s.notation]
+    return f"/{' '.join(parts)}/ → {steps[-1].form}"
 
 
 def tag_gloss(tag: str, lang: Language) -> str:
@@ -239,6 +268,7 @@ def build_up(analysis: str, lang: Language, fst: Morphology, word: str | None = 
         prev = steps[i - 1]
         strip = next((e for tag, e in lang.default_endings.items() if f"<{tag}>" in prev.analysis), "")
         s.ending, stripped = ending(prev.form.rstrip("-"), s.form, strip)
+        s.notation = notation_ending(prev.form.rstrip("-"), s.form, lang, s.tags_added, strip)
         s.gloss = "; ".join(tag_gloss(t, lang) for t in s.tags_added)
         notes = []
         if stripped:

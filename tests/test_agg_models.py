@@ -75,7 +75,8 @@ def test_page_runs_for_each_language(monkeypatch):
         at.run()
         assert not at.exception, at.exception
         assert any("LLM unavailable" in i.value for i in at.info)
-        assert any(m.value.startswith("- ") for m in at.markdown), "expected the learner list"
+        learner = next(m.value for m in at.markdown if "\n- " in m.value)
+        assert learner.startswith("/") and "/ → " in learner.splitlines()[0]
 
 
 def test_georgian_verb_shows_nouns_only_note():

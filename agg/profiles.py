@@ -44,8 +44,10 @@ class Language:
     default_endings: dict[str, str] = field(default_factory=dict)  # default tag -> its written ending
     postposition_glosses: dict[str, str] = field(default_factory=dict)
     note: str = ""
-    explain: Callable | None = None                 # (step, prev_form) -> note
+    explain: Callable | None = None                 # (prev, cur, tags, base) -> note
     choose: Callable | None = None                  # language-specific form choice
+    underlying: Callable | None = None              # (prev, cur, tags) -> "±val" notation or None
+    vowels: frozenset[str] = frozenset()            # a "-" ending eats a final consonant only
 
     @property
     def model_dir(self) -> Path:
@@ -110,6 +112,8 @@ HUNGARIAN = Language(
     glosses=HUN_GLOSSES,
     explain=hun.explain,
     choose=hun.choose,
+    underlying=hun.underlying,
+    vowels=frozenset(hun.VOWELS),
     note="Forms are checked with the Hungarian Hunspell dictionary; Apertium's Hungarian "
          "paradigms give some wrong forms (e.g. *botkal* for *bottal*).",
 )
@@ -158,6 +162,7 @@ MONGOLIAN = Language(
         "v": ["caus", "pass", "coop", "recip", "neg", "form", "case"],
     },
     glosses=KHK_GLOSSES,
+    vowels=frozenset("аэиоуөүыяеёюАЭИОУӨҮЫЯЕЁЮ"),
     note="Apertium's Mongolian dictionary is small: many words, and most verbs, are not found.",
 )
 
@@ -181,6 +186,7 @@ GEORGIAN = Language(
     slots={"n": _kat_noun, "np": _kat_noun, "adj": _kat_noun},
     surface={"n": ["number", "case"], "np": ["number", "case"], "adj": ["number", "case"]},
     glosses=KAT_GLOSSES,
+    vowels=frozenset("აეიოუ"),
     pos_supported=frozenset({"n", "np", "adj"}),
     default_endings={"nom": "ი"},
     postposition_glosses={

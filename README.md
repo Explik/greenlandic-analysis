@@ -51,6 +51,17 @@ The home page (`app.py`) describes each page and links to it. The pages are list
    * **Georgian** covers nouns only: the Apertium dictionary has almost no verbs. Postpositions count as endings (*სახლი* → *სახლები* → *სახლებს* → *სახლებში*).
    * **Mongolian**: Apertium's dictionary is small, so many words (and most verbs) are not found.
 
+   * **Ending notation.** The learner breakdown starts with the word's original endings, after the convention used for Greenlandic (`Qaqortoq+MIU`, `Qaqortoq-U{+vuq}`, `{±mi}`): **+** the ending is simply added, **-** it eats the stem's last consonant (or Georgian's nominative -ი), **±** something more involved (assimilation, a lengthened or shortened stem vowel, a stem change). Hungarian *-val/-vel* and *-vá/-vé* are shown as written before assimilation, so the sound change is visible:
+
+     ```
+     /ház +ak -im +ban/ → házaimban
+     /bot ±val/ → bottal
+     /alma ±k/ → almák
+     /სახლი -ები -ს -ში/ → სახლებში
+     ```
+
+     Each step's notation is also in the table's *Notation* column.
+
    The table and a learner list (`- ház = house`) can be downloaded as CSV or Markdown.
 
 ## Setup

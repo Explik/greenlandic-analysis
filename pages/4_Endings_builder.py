@@ -9,7 +9,7 @@ import streamlit as st
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from agg.build import build_up, parse, supported  # noqa: E402
+from agg.build import build_up, notation, parse, supported  # noqa: E402
 from agg.profiles import LANGUAGES  # noqa: E402
 from agg.translate import METHODS, translate_steps  # noqa: E402
 from agg.ui import get_checker, google_for, llm_for, load_morph_or_stop  # noqa: E402
@@ -82,6 +82,7 @@ df = pd.DataFrame({
     "Form": [s.form for s in steps],
     "Translation": [s.translation or "" for s in steps],
     "Ending": [s.ending for s in steps],
+    "Notation": [s.notation for s in steps],
     "Meaning of the ending": [s.gloss for s in steps],
     "Note": [s.note for s in steps],
     "Form check": [STATUS.get(s.status, s.status) for s in steps],
@@ -96,6 +97,9 @@ edited = st.data_editor(
     disabled=[c for c in df.columns if c != "Translation"],
     column_config={
         "Translation": st.column_config.TextColumn(help="Editable – refine the translation here."),
+        "Notation": st.column_config.TextColumn(
+            help="+ the ending is simply added; - it eats the stem's last consonant (or a default "
+                 "ending); ± something more involved (assimilation, lengthening, a stem change)."),
         "Form check": st.column_config.TextColumn(
             help="verified: accepted by a spell checker (Hungarian); corrected: the generator's form was "
                  "rejected and the rule-built form was accepted; generated: produced by the transducer, "
@@ -104,12 +108,14 @@ edited = st.data_editor(
     key=f"eb-table:{code}:{word}:{idx}:{method}",
 )
 
-lines = []
+lines = [notation(steps), ""]
 for _, row in edited.iterrows():
     meaning = row["Translation"] or row["Meaning of the ending"]
     lines.append(f"- {row['Form']} = {meaning}" if meaning else f"- {row['Form']}")
 markdown = "\n".join(lines)
 st.subheader("For learners")
+st.caption("The first line shows the original endings: **+** simply added, **-** eats the stem's last "
+           "consonant, **±** more involved (e.g. Hungarian *-val* assimilating: /bot ±val/ → *bottal*).")
 st.markdown(markdown)
 st.code(markdown, language="markdown")
 

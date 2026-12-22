@@ -9,7 +9,7 @@ from agg.speller import load_checker
 from scripts.download_apertium import models_present
 
 WORDS = {
-    "hun": ["házaimban", "bottal", "kézzel", "könyvet", "könyveimet", "olvastam"],
+    "hun": ["házaimban", "bottal", "kézzel", "könyvet", "könyveimet", "olvastam", "kezek", "lovat"],
     "khk": ["гэрээсээ", "номууд", "хүмүүс", "явсан"],
     "kat": ["სახლებში", "სახლისთვის", "კაცმა", "ქალაქიდან"],
 }
@@ -83,3 +83,15 @@ def test_georgian_verb_shows_nouns_only_note():
     if not models_present("kat"):
         pytest.skip("apertium-kat not downloaded")
     assert not supported("წერა<v><tv><pres><p3><sg>", LANGUAGES["kat"])
+
+
+def test_hungarian_stem_changes_in_notation():
+    if not models_present("hun"):
+        pytest.skip("apertium-hun not downloaded")
+    from agg.build import notation
+    m, lang = morph("hun"), LANGUAGES["hun"]
+    check = load_checker(lang.model_dir / "hu_HU")
+    for word, expected in [("kezek", "/kéz +ek/ → kezek"), ("lovat", "/ló +at/ → lovat"),
+                           ("majmok", "/majom +ok/ → majmok"), ("házaimban", "/ház +ak -im +ban/ → házaimban")]:
+        steps = build_up(m.analyse(word)[0][0], lang, m, word=word, check=check)
+        assert notation(steps) == expected

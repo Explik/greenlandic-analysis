@@ -149,9 +149,10 @@ def ending(prev: str, cur: str, strip: str = "") -> tuple[str, bool]:
 def notation_ending(prev: str, cur: str, lang: Language, added: list[str], strip: str = "") -> str:
     """The ending in learner notation, after the Greenlandic convention.
 
-    ``+E`` the ending is simply added; ``-E`` it eats the stem's last consonant (or a
-    default ending such as Georgian -ი); ``±E`` anything more involved (assimilation,
-    lengthening, a stem change). Languages may show the original ending (``±val``).
+    ``+E`` the ending is simply added (also after a changed stem: /kéz +ek/ → kezek);
+    ``-E`` it eats the stem's last consonant (or a default ending such as Georgian -ი);
+    ``±E`` the ending itself changes (assimilation). Languages may show the original
+    ending (``±val``).
     """
     if lang.underlying:
         n = lang.underlying(prev, cur, added)
@@ -160,6 +161,9 @@ def notation_ending(prev: str, cur: str, lang: Language, added: list[str], strip
     p, c = prev.lower(), cur.lower()
     if c.startswith(p):
         return "+" + cur[len(prev):]
+    alt = lang.alternant(prev, cur) if lang.alternant else None
+    if alt:                       # the ending is added as is; only the stem changed (kéz → kez+ek)
+        return "+" + cur[len(alt):]
     cut = len(strip) if strip and p.endswith(strip) else (1 if p and p[-1] not in lang.vowels else 0)
     if cut and c.startswith(p[:-cut]):
         return "-" + cur[len(prev) - cut:]
@@ -184,6 +188,18 @@ def tag_gloss(tag: str, lang: Language) -> str:
 
 def _default_choose(forms: list[str], prev: str, added: list[str]) -> tuple[str, str]:
     return forms[0], "generated"
+
+
+def _base_from_candidates(p: Parsed, lang: Language, fst: Morphology) -> tuple[str, str] | None:
+    """A base form for a lemma that does not generate one (kez → kéz), confirmed by the analyser."""
+    if not lang.base_candidates:
+        return None
+    for cand in lang.base_candidates(p.lemma):
+        for a, _ in fst.analyse(cand):
+            pc = parse(a, lang)
+            if pc.head == p.head and not pc.joined and not _endings(pc, lang)[0] and cand in fst.generate(a):
+                return cand, a
+    return None
 
 
 def build_up(analysis: str, lang: Language, fst: Morphology, word: str | None = None,
@@ -219,6 +235,11 @@ def build_up(analysis: str, lang: Language, fst: Morphology, word: str | None = 
     if base_forms:
         form, status = pick(base_forms, "", [], final=not endings and not anchors)
         steps.append(Step(form, base_analysis, status=status))
+    elif (found := _base_from_candidates(p, lang, fst)) is not None:
+        form, a = found
+        status = pick([form], "", [], final=not endings and not anchors)[1]
+        steps.append(Step(form, a, status=status,
+                          note=f"the dictionary files this word under {p.lemma}; its base form is {form}"))
     else:
         stem = p.lemma + ("-" if p.pos in lang.verbal else "")
         steps.append(Step(stem, p.lemma + "".join(p.head), kind="stem", status="lemma"))
@@ -268,6 +289,9 @@ def build_up(analysis: str, lang: Language, fst: Morphology, word: str | None = 
         prev = steps[i - 1]
         strip = next((e for tag, e in lang.default_endings.items() if f"<{tag}>" in prev.analysis), "")
         s.ending, stripped = ending(prev.form.rstrip("-"), s.form, strip)
+        alt = lang.alternant(prev.form.rstrip("-"), s.form) if lang.alternant else None
+        if alt:
+            s.ending = "-" + s.form[len(alt):]
         s.notation = notation_ending(prev.form.rstrip("-"), s.form, lang, s.tags_added, strip)
         s.gloss = "; ".join(tag_gloss(t, lang) for t in s.tags_added)
         notes = []

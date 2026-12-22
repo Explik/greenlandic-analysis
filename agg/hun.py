@@ -154,9 +154,18 @@ def explain(prev: str, cur: str, added: list[str], base: bool = False) -> str:
                 notes.append(f"{'/'.join('-' + v for v in variants)}: {harmony(prev)} vowels → -{hit}")
     if is_lengthened:
         notes.append(f"final {p[-1]} lengthens to {LENGTHEN[p[-1]]} before the ending")
-    elif base and not assimilated and not c.startswith(p) and len(c) >= len(p):
-        if shortened(prev, cur):
-            notes.append(f"stem vowel shortens: {prev} → {cur[: len(p)]}-")
+    elif base and not assimilated and not c.startswith(p):
+        alt = alternant(prev, cur)
+        if alt and shortened(prev, alt) and len(alt) == len(prev):
+            notes.append(f"stem vowel shortens: {prev} → {alt}-")
+        elif alt and alt.lower().endswith("v") and p[-1] in VOWELS:
+            notes.append(f"v-stem: {prev} → {alt}-")
+        elif alt and len(alt) < len(prev):
+            plain = _drop_last_vowel(p) == alt.lower()
+            what = "the last stem vowel drops" if plain else "a stem vowel shortens and the last one drops"
+            notes.append(f"{what}: {prev} → {alt}-")
+        elif alt:
+            notes.append(f"the stem changes: {prev} → {alt}-")
         else:
             notes.append(f"the stem changes before this ending ({prev} → {cur})")
     return "; ".join(notes)
@@ -166,7 +175,7 @@ def underlying(prev: str, cur: str, added: list[str]) -> str | None:
     """Notation for a step whose original ending the surface hides, else None.
 
     -val/-vel and -vá/-vé are shown as written before assimilation (/bot ±val/ → bottal);
-    an ending after a lengthened or shortened stem vowel gets ± (/alma ±k/ → almák).
+    Changed stems are handled by :func:`alternant`.
     """
     tags = _tags(added)
     p, c = prev.lower(), cur.lower()
@@ -176,6 +185,51 @@ def underlying(prev: str, cur: str, added: list[str]) -> str | None:
         if c == p + e:
             return "+" + e
         return "±" + e
-    if lengthened(prev, cur) or (shortened(prev, cur) and not c.startswith(p)):
-        return "±" + cur[len(prev):]
     return None
+
+
+LONG = {v: k for k, v in SHORTEN.items()}
+
+
+def _drop_last_vowel(stem: str) -> str | None:
+    """majom → majm, bokor → bokr: the last vowel between two final consonants drops."""
+    if len(stem) >= 3 and stem[-1] not in VOWELS and stem[-2] in VOWELS and stem[-3] not in VOWELS:
+        return stem[:-2] + stem[-1]
+    return None
+
+
+def alternant(prev: str, cur: str) -> str | None:
+    """The changed stem ``cur`` is built on, when it is not ``prev`` itself.
+
+    kéz → kez|ek (vowel shortens), ló → lov|at, tó → tav|ak (v-stems), majom → majm|ok
+    (vowel drops), lélek → lelk|ek (both), alma → almá|k (final vowel lengthens).
+    Returns the stem as written in ``cur``, or None.
+    """
+    p, c = prev.lower(), cur.lower()
+    if not p or c.startswith(p):
+        return None
+    cands: list[str] = []
+    if p[-1] in LENGTHEN:
+        cands.append(p[:-1] + LENGTHEN[p[-1]])
+    shortened_stems = [p[:i] + SHORTEN[p[i]] + p[i + 1:] for i in reversed(range(len(p))) if p[i] in SHORTEN]
+    cands += shortened_stems
+    for stem in [p] + shortened_stems:
+        dropped = _drop_last_vowel(stem)
+        if dropped:
+            cands.append(dropped)
+    if p[-1] in SHORTEN:                                   # v-stems: ló → lov, kő → köv, tó → tav
+        cands += [p[:-1] + SHORTEN[p[-1]] + "v", p[:-1] + "av", p[:-1] + "ev"]
+    hits = [x for x in cands if c.startswith(x) and len(c) > len(x)]
+    if not hits:
+        return None
+    best = max(hits, key=len)
+    return cur[: len(best)]
+
+
+def base_candidates(lemma: str) -> list[str]:
+    """Possible base forms when the dictionary files a word under a shortened stem (kez → kéz)."""
+    out = []
+    for i in reversed(range(len(lemma))):
+        if lemma[i] in LONG:
+            out.append(lemma[:i] + LONG[lemma[i]] + lemma[i + 1:])
+    return out

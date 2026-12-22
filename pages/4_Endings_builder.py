@@ -98,8 +98,9 @@ edited = st.data_editor(
     column_config={
         "Translation": st.column_config.TextColumn(help="Editable – refine the translation here."),
         "Notation": st.column_config.TextColumn(
-            help="+ the ending is simply added; - it eats the stem's last consonant (or a default "
-                 "ending); ± something more involved (assimilation, lengthening, a stem change)."),
+            help="+ the ending is simply added (also after a changed stem: kéz +ek → kezek); - it eats "
+                 "the stem's last consonant (or a default ending); ± the ending itself changes "
+                 "(assimilation)."),
         "Form check": st.column_config.TextColumn(
             help="verified: accepted by a spell checker (Hungarian); corrected: the generator's form was "
                  "rejected and the rule-built form was accepted; generated: produced by the transducer, "
@@ -115,7 +116,7 @@ for _, row in edited.iterrows():
 markdown = "\n".join(lines)
 st.subheader("For learners")
 st.caption("The first line shows the original endings: **+** simply added, **-** eats the stem's last "
-           "consonant, **±** more involved (e.g. Hungarian *-val* assimilating: /bot ±val/ → *bottal*).")
+           "consonant, **±** the ending itself changes (e.g. Hungarian *-val* assimilating: /bot ±val/ → *bottal*).")
 st.markdown(markdown)
 st.code(markdown, language="markdown")
 

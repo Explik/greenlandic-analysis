@@ -116,7 +116,9 @@ def test_notation_plus_minus_and_plus_minus():
     assert notation_ending("bot", "bottal", HUNGARIAN, ["<ins>"]) == "±val"         # assimilation
     assert notation_ending("ház", "házzal", HUNGARIAN, ["<ins>"]) == "±val"
     assert notation_ending("kéz", "kézzel", HUNGARIAN, ["<ins>"]) == "±vel"
-    assert notation_ending("alma", "almák", HUNGARIAN, ["<pl>"]) == "±k"            # lengthening
+    assert notation_ending("alma", "almák", HUNGARIAN, ["<pl>"]) == "+k"            # lengthening
+    assert notation_ending("kéz", "kezek", HUNGARIAN, ["<pl>"]) == "+ek"            # shortening
+    assert notation_ending("ló", "lovat", HUNGARIAN, ["<acc>"]) == "+at"            # v-stem
     assert notation_ending("სახლი", "სახლები", GEORGIAN, ["<pl>"], strip="ი") == "-ები"
     assert notation_ending("гэр", "гэрээс", MONGOLIAN, ["<abl>"]) == "+ээс"
     gen = FakeMorph({

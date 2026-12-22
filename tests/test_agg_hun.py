@@ -82,9 +82,52 @@ def test_build_up_replaces_a_bad_generator_form():
     ("toll", "tollal", ["<ins>"], "±val"),
     ("alma", "almával", ["<ins>"], "±val"),
     ("bot", "bottá", ["<tra>"], "±vá"),
-    ("alma", "almák", ["<pl>"], "±k"),
+    ("alma", "almák", ["<pl>"], None),                 # a changed stem: see alternant()
     ("ház", "házban", ["<ine>"], None),
     ("ház", "házammal", ["<px1sg>", "<ins>"], None),   # merged step: no single original ending
 ])
 def test_underlying(prev, cur, tags, expected):
     assert hun.underlying(prev, cur, tags) == expected
+
+
+@pytest.mark.parametrize("prev,cur,expected", [
+    ("kéz", "kezek", "kez"),        # vowel shortens
+    ("madár", "madarak", "madar"),
+    ("ló", "lovat", "lov"),         # v-stems
+    ("tó", "tavak", "tav"),
+    ("kő", "kövek", "köv"),
+    ("majom", "majmok", "majm"),    # vowel drops
+    ("lélek", "lelkek", "lelk"),    # both
+    ("alma", "almák", "almá"),      # final vowel lengthens
+    ("ház", "házak", None),         # plain addition
+    ("házak", "házaim", None),      # one ending replacing another
+    ("olvasok", "olvasom", None),
+])
+def test_alternant(prev, cur, expected):
+    assert hun.alternant(prev, cur) == expected
+
+
+@pytest.mark.parametrize("prev,cur,expected", [
+    ("ló", "lovat", "v-stem: ló → lov-"),
+    ("majom", "majmok", "the last stem vowel drops: majom → majm-"),
+    ("lélek", "lelkek", "a stem vowel shortens and the last one drops: lélek → lelk-"),
+])
+def test_explain_stem_changes(prev, cur, expected):
+    assert expected in hun.explain(prev, cur, ["<pl>"], base=True)
+
+
+def test_base_candidates():
+    assert hun.base_candidates("kez") == ["kéz"]
+    assert hun.base_candidates("madar") == ["madár", "mádar"]
+
+
+def test_build_up_recovers_the_base_form_and_the_changed_stem():
+    class Morph(FakeMorph):
+        def analyse(self, word):
+            return [("kéz<n><sg><nom>", 0.0)] if word == "kéz" else []
+    gen = Morph({"kéz<n><sg><nom>": ["kéz"], "kez<n><pl><nom>": ["kezek"]})
+    steps = build_up("kez<n><pl><nom>", HUNGARIAN, gen, word="kezek")
+    assert [s.form for s in steps] == ["kéz", "kezek"]
+    assert "files this word under kez" in steps[0].note
+    assert steps[1].ending == "-ek" and steps[1].notation == "+ek"
+    assert "stem vowel shortens: kéz → kez-" in steps[1].note

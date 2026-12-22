@@ -4,12 +4,12 @@ The Apertium nightly apt repository publishes compiled language packages as
 ``.deb`` files. They are unpacked in pure Python (ar + tar) and only the
 analyser/generator are kept, as AT&T text under ``models/apertium/<code>/``:
 
-* kat ships ``<code>.automorf.att.gz`` / ``<code>.autogen.att.gz``;
+* some packages ship ``<code>.automorf.att.gz`` / ``<code>.autogen.att.gz``;
 * hun ships lttoolbox binaries only, which are converted with :mod:`agg.lttoolbox`.
 
-Mongolian (khk) is not downloaded: a patched build lives in ``vendor/apertium-khk/``
-(see its README) and is copied into place. A copy whose ``VERSION`` differs, such
-as an older nightly download, is replaced.
+Mongolian (khk) and Georgian (kat) are not downloaded: patched builds live in
+``vendor/apertium-<code>/`` (see their READMEs) and are copied into place. A copy
+whose ``VERSION`` differs, such as an older nightly download, is replaced.
 
 For Hungarian the LibreOffice Hunspell dictionary (MPL 2.0 / LGPL 3+) is also
 downloaded, to check generated forms.
@@ -38,7 +38,7 @@ PACKAGES_URL = f"{REPO}/dists/noble/main/binary-amd64/Packages"
 HUNSPELL_URL = "https://raw.githubusercontent.com/LibreOffice/dictionaries/master/hu_HU/hu_HU.{ext}"
 CODES = ("hun", "khk", "kat")
 FILES = ("analyser.att.gz", "generator.att.gz")
-VENDORED = {"khk": Path(__file__).resolve().parent.parent / "vendor" / "apertium-khk"}
+VENDORED = {code: Path(__file__).resolve().parent.parent / "vendor" / f"apertium-{code}" for code in ("khk", "kat")}
 
 
 def models_present(code: str, models_dir: Path = MODELS_DIR) -> bool:

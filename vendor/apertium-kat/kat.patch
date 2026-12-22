@@ -1,0 +1,135 @@
+--- a/apertium-kat.kat.lexd	2026-12-22 17:31:20.396956600 +0100
++++ b/apertium-kat.kat.lexd	2026-12-22 17:31:44.135833600 +0100
+@@ -53,15 +53,31 @@
+ #Verbs(1) V-Person(1) Verbs(2) Verbs(3) Verbs(4) V-Suffix-Impf V-Person(2) V-Suffix-Aux V-Suffix-Pl
+ #(V-Person(1)[subj] Verbs(2) Verbs(3) Verbs(4) V-Suffix-Pres V-Person(2)[subj])[^[impf,ind,sub]]
+ #(V-Person(1) Verbs(2) Verbs(3) Verbs(4) V-Suffix-Pres V-Person(2))[^[impf,ind,sub],^[subj,obj]]
+-# Present series
+-(V-Person(1)[subj] Verbs(2) Verbs(3) Verbs(4) V-Suffix-Pres V-Person(2)[subj])[^[impf,ind,sub,aor]]
+-# Future series
+-(Verbs(1) [:>] V-Person(1)[subj] Verbs(2) Verbs(3) Verbs(4) V-Suffix-Fut V-Person(2)[subj])[^[impf,ind,sub,aor]]
+-# Aorist Series
+-(Verbs(1) [:>] V-Person(1)[subj] Verbs(2) Verbs(3) V-Suffix-Aor V-Person(2)[subj])[^[impf,ind,sub,aor]]
+-# Perfective series
+-(Verbs(1) [:>] V-Person(1)[obj] [:{ი}] Verbs(3) Verbs(4) V-Suffix-Perf1 V-Person(2)[obj])[^[ind,sub]]
+-(Verbs(1) [:>] V-Person(1)[obj] [:ე] Verbs(3) Verbs(4) V-Suffix-Perf2 V-Person(2)[obj])[^[ind,sub]]
++# Each thematic class has a lexicon of its own: Preverb, Version, Root.
++# Per class: present series, future series, aorist series, then the perfective series.
++# -ებ verbs (აშენებს)
++(V-Person(1)[subj] VerbsEB(2) VerbsEB(3) [:ებ] V-Suffix-Pres V-Person(2)[subj])[^[impf,ind,sub,aor]]
++(VerbsEB(1) [:>] V-Person(1)[subj] VerbsEB(2) VerbsEB(3) [:ებ] V-Suffix-Fut V-Person(2)[subj])[^[impf,ind,sub,aor]]
++(VerbsEB(1) [:>] V-Person(1)[subj] VerbsEB(2) VerbsEB(3) V-Suffix-Aor V-Person(2)[subj])[^[impf,ind,sub,aor]]
++(VerbsEB(1) [:>] V-Person(1)[obj] [:{ი}] VerbsEB(3) [:ებ] V-Suffix-Perf1 V-Person(2)[obj])[^[ind,sub]]
++(VerbsEB(1) [:>] V-Person(1)[obj] [:ე] VerbsEB(3) [:ებ] V-Suffix-Perf2 V-Person(2)[obj])[^[ind,sub]]
++# -ავ verbs (ხატავს); their perfect (დაუხატავს) is not covered
++(V-Person(1)[subj] VerbsAV(2) VerbsAV(3) [:ავ] V-Suffix-Pres V-Person(2)[subj])[^[impf,ind,sub,aor]]
++(VerbsAV(1) [:>] V-Person(1)[subj] VerbsAV(2) VerbsAV(3) [:ავ] V-Suffix-Fut V-Person(2)[subj])[^[impf,ind,sub,aor]]
++(VerbsAV(1) [:>] V-Person(1)[subj] VerbsAV(2) VerbsAV(3) V-Suffix-Aor V-Person(2)[subj])[^[impf,ind,sub,aor]]
++(VerbsAV(1) [:>] V-Person(1)[obj] [:ე] VerbsAV(3) V-Suffix-Perf2-Short V-Person(2)[obj])[^[ind,sub]]
++# -ი verbs (გზავნის)
++(V-Person(1)[subj] VerbsI(2) VerbsI(3) [:ი] V-Suffix-Pres V-Person(2)[subj])[^[impf,ind,sub,aor]]
++(VerbsI(1) [:>] V-Person(1)[subj] VerbsI(2) VerbsI(3) [:ი] V-Suffix-Fut V-Person(2)[subj])[^[impf,ind,sub,aor]]
++(VerbsI(1) [:>] V-Person(1)[subj] VerbsI(2) VerbsI(3) V-Suffix-Aor V-Person(2)[subj])[^[impf,ind,sub,aor]]
++(VerbsI(1) [:>] V-Person(1)[obj] [:{ი}] VerbsI(3) V-Suffix-Perf1 V-Person(2)[obj])[^[ind,sub]]
++(VerbsI(1) [:>] V-Person(1)[obj] [:ე] VerbsI(3) V-Suffix-Perf2-Short V-Person(2)[obj])[^[ind,sub]]
++# verbs without a thematic suffix (წერს)
++(V-Person(1)[subj] Verbs0(2) Verbs0(3) V-Suffix-Pres V-Person(2)[subj])[^[impf,ind,sub,aor]]
++(Verbs0(1) [:>] V-Person(1)[subj] Verbs0(2) Verbs0(3) V-Suffix-Fut V-Person(2)[subj])[^[impf,ind,sub,aor]]
++(Verbs0(1) [:>] V-Person(1)[subj] Verbs0(2) Verbs0(3) V-Suffix-Aor V-Person(2)[subj])[^[impf,ind,sub,aor]]
++(Verbs0(1) [:>] V-Person(1)[obj] [:{ი}] Verbs0(3) V-Suffix-Perf1 V-Person(2)[obj])[^[ind,sub]]
++(Verbs0(1) [:>] V-Person(1)[obj] [:ე] Verbs0(3) V-Suffix-Perf2-Short V-Person(2)[obj])[^[ind,sub]]
+ 
+ LEXICON V-Person(2)[subj]
+ [ind]:ვ>	[ind]<p1><sg>:
+@@ -129,6 +145,10 @@
+ <plu>[ind]:>ინ>ა
+ <perf><sub>[sub]:>ინ>ო
+ 
++LEXICON V-Suffix-Perf2-Short  # pluperfect and perfect subjunctive without -ინ- (დაეწერა, დაეწეროს)
++<plu>[ind]:>ა
++<perf><sub>[sub]:>ო
++
+ 
+ LEXICON Adj-Case
+ 
+@@ -180,9 +200,52 @@
+ ###                          L E X I C O N                                  ###
+ ###############################################################################
+ 
+-LEXICON Verbs(4)
+-# Preverb	Version	Root	ThematicSuffix
+-:ა	:ა	აშენება<v><tv>:შენ	:ებ	# "build"
++LEXICON VerbsEB(3)
++# Preverb	Version	Lemma:Root
++:ა	:ა	აშენება<v><tv>:შენ	# "build"
++:გა	:ა	გაკეთება<v><tv>:კეთ	# "do, make"
++:მო	:ა	მომზადება<v><tv>:მზად	# "prepare"
++:და	:ა	დალაგება<v><tv>:ლაგ	# "tidy, arrange"
++:გამო	:ი	გამოყენება<v><tv>:ყენ	# "use"
++:გა	:ა	გაგრძელება<v><tv>:გრძელ	# "continue"
++:შე	:ა	შესრულება<v><tv>:სრულ	# "carry out, perform"
++:და	:ა	დამთავრება<v><tv>:მთავრ	# "finish"
++:შე	:ა	შეფასება<v><tv>:ფას	# "evaluate"
++:ჩა	:ა	ჩატარება<v><tv>:ტარ	# "conduct, hold"
++:გა	:ა	გასწორება<v><tv>:სწორ	# "correct"
++:შე	:ა	შემოწმება<v><tv>:მოწმ	# "check"
++:და	:	დატოვება<v><tv>:ტოვ	# "leave"
++:და	:ა	დაბრუნება<v><tv>:ბრუნ	# "return, give back"
++:გამო	:ა	გამოცხადება<v><tv>:ცხად	# "announce"
++:მო	:ა	მოგვარება<v><tv>:გვარ	# "resolve"
++:და	:ა	დამატება<v><tv>:მატ	# "add"
++:გა	:ა	გაზიარება<v><tv>:ზიარ	# "share"
++
++LEXICON VerbsAV(3)
++# Preverb	Version	Lemma:Root
++:და	:	დახატვა<v><tv>:ხატ	# "draw, paint"
++:და	:	დამალვა<v><tv>:მალ	# "hide"
++:შე	:ი	შენახვა<v><tv>:ნახ	# "keep, save"
++:და	:	დაბეჭდვა<v><tv>:ბეჭდ	# "print"
++:მო	:	მოხარშვა<v><tv>:ხარშ	# "boil, cook"
++:გა	:	გარეცხვა<v><tv>:რეცხ	# "wash"
++:და	:	დახურვა<v><tv>:ხურ	# "close"
++:და	:	დაფარვა<v><tv>:ფარ	# "cover"
++:და	:	დაკარგვა<v><tv>:კარგ	# "lose"
++:და	:	დახარჯვა<v><tv>:ხარჯ	# "spend"
++:და	:	დათესვა<v><tv>:თეს	# "sow"
++:და	:	დარეკვა<v><tv>:რეკ	# "ring, call"
++
++LEXICON VerbsI(3)
++# Preverb	Version	Lemma:Root
++:გა	:	გაგზავნა<v><tv>:გზავნ	# "send"
++:გა	:	გაყიდვა<v><tv>:ყიდ	# "sell"
++:ა	:	აწონვა<v><tv>:წონ	# "weigh"
++
++LEXICON Verbs0(3)
++# Preverb	Version	Lemma:Root
++:და	:	დაწერა<v><tv>:წერ	# "write"
++:შე	:	შეჭმა<v><tv>:ჭამ	# "eat"
+ 
+ LEXICON Adjectives
+ 
+--- a/apertium-kat.kat.twol	2026-12-22 17:31:20.451910700 +0100
++++ b/apertium-kat.kat.twol	2026-12-22 17:31:44.137146200 +0100
+@@ -11,7 +11,7 @@
+  %{ო%}:ო %{ო%}:0 ! ო that deletes after vowels
+  %{O%}:ო %{O%}:ვ ! ო that is ვ after vowels
+  %{ე%}:ე %{ე%}:0 ! ე that truncates if following consonant can syllabify as new syllable
+- %{e%}:ე %{e%}:0 ! ე that deletes after vowels
++ %{e%}:ე %{e%}:0 %{e%}:ა ! ე that deletes after vowels and is ა after thematic ი (3pl -ენ/-ონ/-იან)
+  %{მ%}:ე %{მ%}:0 ! მ that deletes after vowels
+  %{w%}:უ %{w%}:0 ! usually realised as 0, but before version vowel {ი} realised as უ and causes version {ი} to delete (e.g., interaction between 3rd person morphology and version vowel in Perfective series verbs)
+  %>:0  ;
+@@ -54,8 +54,11 @@
+ "{მ} as 0 after vowel-final stems"
+ %{მ%}:0 <=> Vow: %>: _ ;
+ 
+-"{e} as 0 after vowels"
+-%{e%}:0 <=> [ Vow: | TruncV: ] %>: _ ;
++"{e} as 0 after vowels other than ი"
++%{e%}:0 <=> [ [ Vow: - ი: ] | TruncV: ] %>: _ ;
++
++"{e} as ა after ი"
++%{e%}:ა <=> ი: %>: _ ;
+ 
+ "{w} as უ before {ი}:0"
+ %{w%}:უ <=> _ %>: %{ი%}: ;

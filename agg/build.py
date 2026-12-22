@@ -130,12 +130,53 @@ def _common_prefix(a: str, b: str) -> int:
     return k
 
 
-def ending(prev: str, cur: str, strip: str = "") -> tuple[str, bool]:
+def _common_suffix(a: str, b: str) -> int:
+    k = 0
+    while k < min(len(a), len(b)) and a[-1 - k].lower() == b[-1 - k].lower():
+        k += 1
+    return k
+
+
+def affix(prev: str, cur: str) -> tuple[str, str] | None:
+    """A prefix, infix or circumfix added from ``prev`` to ``cur``, as (ending, notation).
+
+    ``ვ-`` before the word (წერ → ვწერ), ``-ვ-`` inside it, after a preverb (დაწერ → დავწერ),
+    ``ვ- … -თ`` around it, ``-გ- → -მ-`` a replaced marker inside it (გაგიკეთებია → გამიკეთებია),
+    ``-გ- → ∅`` a dropped one (გაგეკეთებინოს → გაეკეთებინოს), possibly with a suffix added
+    (``-გ- → ∅ … -თ``). None when ``cur`` simply extends ``prev`` or nothing of ``prev`` is kept whole.
+    """
+    p, c = prev.lower(), cur.lower()
+    if not prev or c.startswith(p):
+        return None
+    k = _common_prefix(prev, cur)
+    lead = "-" if k else ""
+    rest_p, rest_c = prev[k:], cur[k:]
+    i = rest_c.lower().find(rest_p.lower()) if rest_p else -1
+    if i > 0:
+        before, after = rest_c[:i], rest_c[i + len(rest_p):]
+        tail = f" … -{after}" if after else ""
+        return f"{lead}{before}-{tail}", f"{before}-" + (f"…-{after}" if after else "")
+    if not k:
+        return None
+    for t in range(min(4, len(rest_c))):           # also with a suffix added: გაგეკეთებინა → გაეკეთებინათ
+        body, after = rest_c[: len(rest_c) - t], rest_c[len(rest_c) - t:]
+        j = _common_suffix(rest_p, body)
+        old, new = rest_p[: len(rest_p) - j], body[: len(body) - j]
+        if j >= 2 and old:
+            e, n = (f"-{old}- → -{new}-", f"±{new}-") if new else (f"-{old}- → ∅", "±∅")
+            return (f"{e} … -{after}", f"{n}…-{after}") if after else (e, n)
+    return None
+
+
+def ending(prev: str, cur: str, strip: str = "", prefixes: bool = False) -> tuple[str, bool]:
     """Written ending added from ``prev`` to ``cur``; also whether ``strip`` was dropped.
 
     ``-ак`` when ``cur`` extends ``prev``, otherwise a replacement ``-k → -im``.
     ``strip`` is a default ending (Georgian nominative -ი) that the new ending replaces.
+    With ``prefixes`` (Georgian verbs) a prefix or infix is shown as such: ``ვ-``, ``-ვ-``.
     """
+    if prefixes and (a := affix(prev, cur)):
+        return a[0], False
     stripped = False
     if strip and prev.lower().endswith(strip) and not cur.lower().startswith(prev.lower()):
         prev = prev[: -len(strip)]
@@ -146,18 +187,21 @@ def ending(prev: str, cur: str, strip: str = "") -> tuple[str, bool]:
     return f"-{prev[k:]} → -{cur[k:]}", stripped
 
 
-def notation_ending(prev: str, cur: str, lang: Language, added: list[str], strip: str = "") -> str:
+def notation_ending(prev: str, cur: str, lang: Language, added: list[str], strip: str = "",
+                    prefixes: bool = False) -> str:
     """The ending in learner notation, after the Greenlandic convention.
 
     ``+E`` the ending is simply added (also after a changed stem: /kéz +ek/ → kezek);
     ``-E`` it eats the stem's last consonant (or a default ending such as Georgian -ი);
     ``±E`` the ending itself changes (assimilation). Languages may show the original
-    ending (``±val``).
+    ending (``±val``). With ``prefixes`` (Georgian verbs) a prefix is shown as ``ვ-``.
     """
     if lang.underlying:
         n = lang.underlying(prev, cur, added)
         if n:
             return n
+    if prefixes and (a := affix(prev, cur)):
+        return a[1]
     p, c = prev.lower(), cur.lower()
     if c.startswith(p):
         return "+" + cur[len(prev):]
@@ -284,6 +328,7 @@ def build_up(analysis: str, lang: Language, fst: Morphology, word: str | None = 
         steps = lang.adjust(steps)
 
     # endings, glosses, notes
+    prefixes = lang.prefixes and p.pos in lang.verbal
     for i, s in enumerate(steps):
         if i == 0:
             if s.kind == "word":
@@ -294,11 +339,11 @@ def build_up(analysis: str, lang: Language, fst: Morphology, word: str | None = 
         prev = steps[i - 1]
         strip = next((e for tag, e in lang.default_endings.items() if f"<{tag}>" in prev.analysis), "")
         before, cur = prev.form.rstrip("-"), s.form.rstrip("-")
-        s.ending, stripped = ending(before, cur, strip)
+        s.ending, stripped = ending(before, cur, strip, prefixes)
         alt = lang.alternant(before, cur) if lang.alternant else None
         if alt:
             s.ending = "-" + cur[len(alt):]
-        s.notation = notation_ending(before, cur, lang, s.tags_added, strip)
+        s.notation = notation_ending(before, cur, lang, s.tags_added, strip, prefixes)
         s.gloss = "; ".join(tag_gloss(t, lang) for t in s.tags_added)
         notes = [s.note] if s.note else []
         if stripped:

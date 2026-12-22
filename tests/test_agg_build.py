@@ -124,10 +124,55 @@ def test_georgian_default_ending_and_postposition():
     assert steps[3].gloss == "postposition -ში: in, into"
 
 
-def test_georgian_supports_nouns_only():
+def test_georgian_supports_nouns_and_verbs():
     assert supported("სახლი<n><nom>", GEORGIAN)
-    assert not supported("წერა<v><tv><pres><p3><sg>", GEORGIAN)
+    assert supported("დაწერა<v><tv><pres><ind><p3><sg>", GEORGIAN)
+    assert not supported("5<num>", GEORGIAN)
     assert supported("яв<v><iv><past>", MONGOLIAN)
+
+
+def test_affix_prefix_infix_and_replaced_marker():
+    from agg.build import affix
+    assert affix("წერ", "ვწერ") == ("ვ-", "ვ-")
+    assert affix("დაწერ", "დავწერ") == ("-ვ-", "ვ-")                           # after the preverb
+    assert affix("დაწერ", "დავწერთ") == ("-ვ- … -თ", "ვ-…-თ")
+    assert affix("გაგიკეთებია", "გამიკეთებია") == ("-გ- → -მ-", "±მ-")
+    assert affix("დაგეწეროს", "დაეწეროს") == ("-გ- → ∅", "±∅")
+    assert affix("გაგეკეთებინა", "გაეკეთებინათ") == ("-გ- → ∅ … -თ", "±∅…-თ")
+    assert affix("დაწერ", "დაწერს") is None                                     # a plain suffix
+    assert affix("დაწერე", "დაწერა") is None                                    # a replaced ending
+
+
+_WRITE = {
+    "დაწერა<v><tv><fut><ind><p2><sg>": ["დაწერ"],
+    "დაწერა<v><tv><fut><ind><p1><sg>": ["დავწერ"],
+    "დაწერა<v><tv><fut><ind><p1><pl>": ["დავწერთ"],
+    "დაწერა<v><tv><fut><ind><p3><sg>": ["დაწერს"],
+    "დაწერა<v><tv><fut><ind><p3><pl>": ["დაწერენ"],
+}
+
+
+def test_georgian_verb_starts_from_the_bare_form():
+    steps = build_up("დაწერა<v><tv><fut><ind><p1><pl>", GEORGIAN, FakeMorph(_WRITE), word="დავწერთ")
+    assert forms(steps) == ["დაწერ", "დავწერ", "დავწერთ"]
+    assert steps[0].note.startswith("future of დაწერა (dictionary form)")
+    assert [s.ending for s in steps[1:]] == ["-ვ-", "-თ"]
+    assert [s.gloss for s in steps[1:]] == ["1st person", "plural"]
+    assert steps[1].note == "the person prefix ვ- goes after the preverb და-"
+    assert notation(steps) == "/დაწერ ვ- +თ/ → დავწერთ"
+
+
+def test_georgian_third_plural_is_one_ending():
+    steps = build_up("დაწერა<v><tv><fut><ind><p3><pl>", GEORGIAN, FakeMorph(_WRITE), word="დაწერენ")
+    assert forms(steps) == ["დაწერ", "დაწერენ"]
+    assert steps[1].tags_added == ["<p3>", "<pl>"] and steps[1].ending == "-ენ"
+
+
+def test_georgian_nouns_keep_suffix_endings():
+    # the noun steps must not be read as infixes (სახლი → სახლები is not -ებ-)
+    gen = FakeMorph({"სახლი<n><nom>": ["სახლი"], "სახლი<n><pl><nom>": ["სახლები"]})
+    steps = build_up("სახლი<n><pl><nom>", GEORGIAN, gen)
+    assert steps[1].ending == "-ები" and steps[1].notation == "-ები"
 
 
 def test_final_form_prefers_the_input_word():

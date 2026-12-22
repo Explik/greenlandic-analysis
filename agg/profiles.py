@@ -13,7 +13,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Callable
 
-from . import hun, khk
+from . import hun, kat, khk
 
 MODELS_DIR = Path(__file__).resolve().parent.parent / "models" / "apertium"
 
@@ -52,6 +52,7 @@ class Language:
     base_candidates: Callable | None = None         # lemma -> possible base forms (kez → kéz)
     adjust: Callable | None = None                  # steps -> steps, before endings are computed
     contrast: Callable | None = None                # analysis -> (label, opposite analysis): явсан ↔ яваагүй
+    prefixes: bool = False                          # endings may be prefixes or infixes (Georgian ვ-)
 
     @property
     def model_dir(self) -> Path:
@@ -180,34 +181,54 @@ MONGOLIAN = Language(
 )
 
 # --------------------------------------------------------------------------
-# Georgian nouns (apertium-kat)
+# Georgian (apertium-kat, patched: vendor/apertium-kat)
 # --------------------------------------------------------------------------
 
 _KAT_CASES = "nom erg dat gen ins advl voc"
 _kat_noun = [slot("number", "pl"), slot("case", _KAT_CASES, "nom")]
+# Verbs: the screeve (tense/aspect/mood) comes with the preverb and the stem in the first word,
+# which is the bare 2nd person singular (დაწერ, დაწერე); person and number markers follow:
+# დაწერ → დავწერ (ვ-) → დავწერთ (-თ). The patched transducer has subject agreement only.
+_kat_verb = [
+    slot("screeve", "pres impf fut cond aor opt perf plu", anchor=True),
+    slot("mood", "ind sub", anchor=True),
+    slot("person", "p1 p2 p3", "p2"),
+    slot("number", "sg pl", "sg"),
+]
 
 KAT_GLOSSES = {
     "pl": "plural", "erg": "ergative (subject of a past action)", "dat": "dative: to (also object)",
     "gen": "genitive: of", "ins": "instrumental: with, by", "advl": "adverbial: as, -ly", "voc": "vocative: O …",
+    "pres": "present", "impf": "imperfect: was doing, used to do", "fut": "future",
+    "cond": "conditional: would do", "aor": "aorist: did (completed)", "opt": "optative: should do, let …",
+    "perf": "perfect: has done (apparently)", "plu": "pluperfect: had done", "ind": "indicative",
+    "sub": "subjunctive", "p1": "1st person", "p2": "2nd person", "p3": "3rd person",
 }
 
 GEORGIAN = Language(
     code="kat",
     name="Georgian",
     translate_code="ka",
-    head_tags=frozenset("n np adj m f mf ant cog top al subst".split()),
-    slots={"n": _kat_noun, "np": _kat_noun, "adj": _kat_noun},
-    surface={"n": ["number", "case"], "np": ["number", "case"], "adj": ["number", "case"]},
+    head_tags=frozenset("n np adj m f mf ant cog top al subst v tv iv".split()),
+    slots={"n": _kat_noun, "np": _kat_noun, "adj": _kat_noun, "v": _kat_verb},
+    surface={
+        "n": ["number", "case"], "np": ["number", "case"], "adj": ["number", "case"],
+        "v": ["screeve", "mood", "person", "number"],
+    },
     glosses=KAT_GLOSSES,
     vowels=frozenset("აეიოუ"),
-    pos_supported=frozenset({"n", "np", "adj"}),
+    pos_supported=frozenset({"n", "np", "adj", "v"}),
     default_endings={"nom": "ი"},
     postposition_glosses={
         "ში": "in, into", "ზე": "on, about", "თან": "at, with (someone)", "დან": "from",
         "კენ": "towards", "თვის": "for", "ით": "with, by", "ვით": "like", "მდე": "up to, until",
         "გან": "from, of", "ებრ": "like",
     },
-    note="Georgian is nouns only: the Apertium dictionary has almost no verbs.",
+    explain=kat.explain,
+    adjust=kat.adjust,
+    prefixes=True,
+    note="Georgian verbs: 35 regular transitive verbs (such as დაწერა, გაკეთება, დახატვა, გაგზავნა), "
+         "subject agreement only; other verbs are not in the Apertium dictionary.",
 )
 
 LANGUAGES: dict[str, Language] = {lang.code: lang for lang in (HUNGARIAN, MONGOLIAN, GEORGIAN)}

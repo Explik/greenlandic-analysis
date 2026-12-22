@@ -11,7 +11,8 @@ from scripts.download_apertium import models_present
 WORDS = {
     "hun": ["házaimban", "bottal", "kézzel", "könyvet", "könyveimet", "olvastam", "kezek", "lovat"],
     "khk": ["гэрээсээ", "номууд", "хүмүүс", "явсан", "байцгаана", "байцгаана уу", "явъя", "тоглоно"],
-    "kat": ["სახლებში", "სახლისთვის", "კაცმა", "ქალაქიდან"],
+    "kat": ["სახლებში", "სახლისთვის", "კაცმა", "ქალაქიდან", "დავწერთ", "აკეთებს", "ვხატავდი", "გზავნიან",
+            "დაწერეს", "გამიკეთებია", "გაეკეთებინათ", "გამოვიყენებთ"],
 }
 
 _cache = {}
@@ -79,10 +80,28 @@ def test_page_runs_for_each_language(monkeypatch):
         assert learner.startswith("/") and "/ → " in learner.splitlines()[0]
 
 
-def test_georgian_verb_shows_nouns_only_note():
+def test_georgian_verb_steps():
     if not models_present("kat"):
         pytest.skip("apertium-kat not downloaded")
-    assert not supported("წერა<v><tv><pres><p3><sg>", LANGUAGES["kat"])
+    from agg.build import notation
+    m, lang = morph("kat"), LANGUAGES["kat"]
+    for word, expected in [("დავწერთ", "/დაწერ ვ- +თ/ → დავწერთ"), ("ვხატავდი", "/ხატავდი ვ-/ → ვხატავდი"),
+                           ("გზავნიან", "/გზავნი +ან/ → გზავნიან"), ("დაწერა", "/დაწერე ±ა/ → დაწერა"),
+                           ("გამიკეთებია", "/გაგიკეთებია ±მ-/ → გამიკეთებია")]:
+        a = m.analyse(word)[0][0]
+        assert supported(a, lang)
+        assert notation(build_up(a, lang, m, word=word)) == expected
+
+
+def test_georgian_patched_paradigm():
+    if not models_present("kat"):
+        pytest.skip("apertium-kat not downloaded")
+    m = morph("kat")
+    assert m.generate("გაგზავნა<v><tv><pres><ind><p3><pl>") == ["გზავნიან"]      # was გზავნიინ
+    assert m.generate("დაწერა<v><tv><plu><p3><sg>") == ["დაეწერა"]               # no -ინ-
+    assert m.generate("გაკეთება<v><tv><plu><p3><sg>") == ["გაეკეთებინა"]
+    assert m.generate("აშენება<v><tv><aor><ind><p1><sg>") == ["ავაშენე"]          # upstream's verb
+    assert not m.analyse("უყვარს")                                                # indirect verbs: not covered
 
 
 def test_hungarian_stem_changes_in_notation():

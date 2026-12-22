@@ -22,6 +22,7 @@ with `khk.patch` applied.
 * **Vowel harmony of {А}**: the "across space" rule also fired without a space and overrode
   rounding, so о/ө stems got а/э endings. Now *орно*, *болно*, *өгнө*, *ортол*, *өгвөл*, *ороорой*
   (were *орна*, *болна*, *өгнэ* …).
+* **я/ю/ё stems had no {А} vowel at all**: *явна*, *явбал*, *ярина* did not generate.
 * **Imperative and suggestive** take the linking г after a long vowel: *суугаарай*, *байгаарай*,
   *хийгээрэй* (were *сууаарай* …).
 * **{У} harmony after a vowel-final word**: *гэнэ үү*, *Египетдээ үү* (were *уу*).

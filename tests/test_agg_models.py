@@ -115,7 +115,11 @@ def test_mongolian_patched_forms():
                            ("байцгаана уу", "/бай +цгаа +на + уу/ → байцгаана уу"),
                            ("гэнэ үү", "/гэ +нэ + үү/ → гэнэ үү"),
                            ("үзье", "/үз +ье/ → үзье"), ("тоглоё", "/тогло +ё/ → тоглоё"),
-                           ("өгнө", "/өг +нө/ → өгнө"), ("суугаарай", "/суу +гаарай/ → суугаарай")]:
+                           ("өгнө", "/өг +нө/ → өгнө"), ("суугаарай", "/суу +гаарай/ → суугаарай"),
+                           # the negative is one ending with the tense, not built on -сан / -на
+                           ("яваагүй", "/яв +аагүй/ → яваагүй"), ("байхгүй", "/бай +хгүй/ → байхгүй"),
+                           ("байцгаагаагүй", "/бай +цгаа +гаагүй/ → байцгаагаагүй"),
+                           ("явна", "/яв +на/ → явна"), ("ярина", "/ярь -ина/ → ярина")]:
         steps = build_up(m.analyse(word)[0][0], lang, m, word=word)
         assert notation(steps) == expected
     assert "уу<qst>" in [a for a, _ in m.analyse("уу")]
@@ -133,3 +137,41 @@ def test_vendored_mongolian_replaces_an_older_copy(tmp_path):
     download_models(["khk"], tmp_path, log=lambda *_: None)
     assert models_present("khk", tmp_path)
     assert (old / "analyser.att.gz").read_bytes() == (VENDORED["khk"] / "analyser.att.gz").read_bytes()
+
+
+def test_mongolian_positive_negative_contrast():
+    if not models_present("khk"):
+        pytest.skip("apertium-khk not installed")
+    from agg.build import contrast, notation
+    m, lang = morph("khk"), LANGUAGES["khk"]
+    for word, expected in [("яваагүй", "Positive: /яв +сан/ → явсан"),
+                           ("явсан", "Negative: /яв +аагүй/ → яваагүй"),
+                           ("явна", "Negative: /яв +ахгүй/ → явахгүй"),
+                           ("байцгаагаагүй", "Positive: /бай +цгаа +сан/ → байцгаасан")]:
+        label, steps = contrast(m.analyse(word)[0][0], lang, m)
+        assert f"{label}: {notation(steps)}" == expected
+    assert contrast(m.analyse("явъя")[0][0], lang, m) is None
+
+
+def test_contrast_toggle_on_the_page(monkeypatch):
+    if not models_present("khk"):
+        pytest.skip("apertium-khk not installed")
+    import kal.rag
+
+    def no_client():
+        raise kal.rag.RagError("no OpenAI client in tests")
+    monkeypatch.setattr(kal.rag, "get_client", no_client)
+    at = AppTest.from_file("app.py", default_timeout=120)
+    at.switch_page("pages/4_Endings_builder.py")
+    at.session_state["eb-method"] = "llm"
+    at.session_state["eb-lang"] = "khk"
+    at.session_state["eb-word:khk"] = "яваагүй"
+    at.run()
+    assert not at.exception
+    learner = lambda: next(m.value for m in at.markdown if m.value.startswith("/"))
+    assert "Positive, for contrast: /яв +сан/ → явсан" in learner()
+    at.toggle(key="eb-contrast").set_value(False).run()
+    assert not at.exception
+    assert "for contrast" not in learner()
+    at.selectbox(key="eb-lang").select("kat").run()       # no contrast for Georgian: no toggle
+    assert not [t for t in at.toggle if t.key == "eb-contrast"]

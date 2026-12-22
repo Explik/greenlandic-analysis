@@ -317,6 +317,17 @@ def build_up(analysis: str, lang: Language, fst: Morphology, word: str | None = 
     return steps
 
 
+def contrast(analysis: str, lang: Language, fst: Morphology) -> tuple[str, list[Step]] | None:
+    """The opposite form for comparison (Mongolian positive ↔ negative), built up like the word."""
+    found = lang.contrast(analysis) if lang.contrast else None
+    if not found:
+        return None
+    label, other = found
+    if not fst.generate(other):
+        return None
+    return label, build_up(other, lang, fst)
+
+
 def supported(analysis: str, lang: Language) -> bool:
     if lang.pos_supported is None:
         return True

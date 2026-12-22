@@ -17,6 +17,27 @@ def coop_stem(lemma: str, form: str) -> str | None:
     return m.group(0) if m else None
 
 
+# Tenses with a negative form, and the participles that share their positive form
+# (явсан is past or perfective participle; its negative is the past яваагүй).
+_NEG_OF = {"<past>": "<past>", "<aor>": "<aor>", "<ger_prf><nom>": "<past>", "<ger><nom>": "<aor>"}
+
+
+def contrast(analysis: str) -> tuple[str, str] | None:
+    """The same verb with the opposite polarity: яв<v><iv><past><neg> ↔ яв<v><iv><past>.
+
+    Returns (label, analysis) or None when the form has no negative counterpart
+    (Apertium has negatives only for the past and the present-future).
+    """
+    if "+" in analysis or "<v>" not in analysis:
+        return None
+    if analysis.endswith("<neg>"):
+        return "Positive", analysis[: -len("<neg>")]
+    for tag, neg in _NEG_OF.items():
+        if analysis.endswith(tag):
+            return "Negative", analysis[: -len(tag)] + neg + "<neg>"
+    return None
+
+
 def adjust(steps: list) -> list:
     """Verbs: the cooperative -цгаа- comes before the tense ending.
 

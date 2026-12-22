@@ -130,7 +130,7 @@ index 1d50b16..478be48 100644
  LEXICON ProperNouns
  
 diff --git a/apertium-khk.khk.twol b/apertium-khk.khk.twol
-index cb36110..aaccf3e 100644
+index cb36110..25b02d4 100644
 --- a/apertium-khk.khk.twol
 +++ b/apertium-khk.khk.twol
 @@ -7,6 +7,7 @@ Alphabet
@@ -160,9 +160,11 @@ index cb36110..aaccf3e 100644
 -!             :Vx [ :NonVow* ]/[ :0 | ь:и | %{а%}:и ]* :%  [ :NonVow* :Cons ]/:0* _ ;
 -!             :Vx [ :NonVow* :Cons ]/[ :0 | ь:и | %{а%}:и ]* :%  [ :NonVow* ]/:0* _ ;
 -             :Vx [ :NonVow* :Cons ]/[ :0 | ь:и | %{а%}:и | :%  ]* :NonVow*/:0* _ ;
+-         where Vx in ( ү э ө о у а )
+-               Vy in ( э э ө о а а )
 +             :Vx [ :NonVow* ]/[ :0 | ь:и | %{а%}:и ]* :%  [ :NonVow* ]/[ :0 | ь:и | %{а%}:и | :%  ]* _ ;
-          where Vx in ( ү э ө о у а )
-                Vy in ( э э ө о а а )
++         where Vx in ( ү э ө о у а я ю ё )
++               Vy in ( э э ө о а а а а о )
           matched ;
  
  "{А} vowel harmony across space" ! e.g., дахь/дэх, but not дөх/дохь

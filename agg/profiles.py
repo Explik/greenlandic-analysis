@@ -51,6 +51,7 @@ class Language:
     alternant: Callable | None = None               # (prev, cur) -> changed stem cur is built on
     base_candidates: Callable | None = None         # lemma -> possible base forms (kez → kéz)
     adjust: Callable | None = None                  # steps -> steps, before endings are computed
+    contrast: Callable | None = None                # analysis -> (label, opposite analysis): явсан ↔ яваагүй
 
     @property
     def model_dir(self) -> Path:
@@ -138,7 +139,7 @@ _khk_noun = [
 # voice suffix: causative, passive and reciprocal are not in the transducer.
 _khk_verb = [
     slot("coop", "coop"),
-    slot("neg", "neg"),
+    slot("neg", "neg", anchor=True),     # fused with the tense: яв +аагүй (past), яв +ахгүй (aor)
     slot("form", "past aor evid hab imp sug vol gna gna_cnd gna_imp gna_prf gna_until "
                  "ger ger_imp ger_prf ifi infm", anchor=True),
     slot("case", _KHK_CASES, "nom"),
@@ -173,6 +174,7 @@ MONGOLIAN = Language(
     glosses=KHK_GLOSSES,
     vowels=frozenset("аэиоуөүыяеёюАЭИОУӨҮЫЯЕЁЮ"),
     adjust=khk.adjust,
+    contrast=khk.contrast,
     note="Apertium's Mongolian dictionary is small, so many words and verbs are not found. "
          "Of the voice suffixes only the cooperative -цгаа- is covered.",
 )

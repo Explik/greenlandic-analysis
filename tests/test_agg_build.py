@@ -156,3 +156,14 @@ def test_notation_plus_minus_and_plus_minus():
     })
     steps = build_up("ház<n><pl><ine><px1sg>", HUNGARIAN, gen, word="házaimban")
     assert notation(steps) == "/ház +aim +ban/ → házaimban"
+
+
+def test_mongolian_contrast_flips_polarity():
+    from agg.khk import contrast
+    assert contrast("яв<v><iv><past><neg>") == ("Positive", "яв<v><iv><past>")
+    assert contrast("яв<v><iv><past>") == ("Negative", "яв<v><iv><past><neg>")
+    assert contrast("яв<v><iv><ger_prf><nom>") == ("Negative", "яв<v><iv><past><neg>")   # явсан
+    assert contrast("бай<v><iv><coop><aor>") == ("Negative", "бай<v><iv><coop><aor><neg>")
+    assert contrast("яв<v><iv><vol>") is None                  # no negative voluntative
+    assert contrast("гэр<n><abl>") is None
+    assert contrast("бай<v><iv><aor>+уу<qst>") is None

@@ -9,7 +9,7 @@ import streamlit as st
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from agg.build import build_up, notation, parse, supported  # noqa: E402
+from agg.build import build_up, contrast, notation, parse, supported  # noqa: E402
 from agg.profiles import LANGUAGES  # noqa: E402
 from agg.translate import METHODS, translate_steps  # noqa: E402
 from agg.ui import get_checker, google_for, llm_for, load_morph_or_stop  # noqa: E402
@@ -49,6 +49,11 @@ with st.form("endings"):
     f1, f2 = st.columns([4, 1], vertical_alignment="bottom")
     word = f1.text_input(f"{lang.name} word", value=st.session_state.get(f"eb-word:{code}", EXAMPLES[code]))
     f2.form_submit_button("Build up", type="primary", use_container_width=True)
+# outside the form, so switching it applies at once
+show_contrast = lang.contrast is not None and st.toggle(
+    "Show the opposite form for contrast (positive ↔ negative)", value=True, key="eb-contrast",
+    help="For a past or present-future verb, also build up its negative (явсан → яваагүй) "
+         "or, for a negative, its positive (яваагүй → явсан).")
 word = word.strip()
 if not word:
     st.stop()
@@ -113,6 +118,10 @@ lines = [notation(steps), ""]
 for _, row in edited.iterrows():
     meaning = row["Translation"] or row["Meaning of the ending"]
     lines.append(f"- {row['Form']} = {meaning}" if meaning else f"- {row['Form']}")
+opposite = contrast(analysis, lang, morph) if show_contrast else None
+if opposite:                     # Mongolian: the positive of a negative form and vice versa
+    label, other = opposite
+    lines += ["", f"{label}, for contrast: {notation(other)}"]
 markdown = "\n".join(lines)
 st.subheader("For learners")
 st.caption("The first line shows the original endings: **+** simply added, **-** eats the stem's last "

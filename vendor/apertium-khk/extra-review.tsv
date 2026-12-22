@@ -286,7 +286,7 @@ lemma	pos	source	decision	evidence	spelling	gloss
 хулгах	v	wiktionary	kept	corpus tie 1	хулг Vinfl-TV-CC	to steal; to rob
 гомосекс	n	wiktionary	kept	default (corpus silent)	гомосекс Ninfl	homosexual
 бэлгэвч	n	wiktionary	kept	default (corpus silent)	бэлгэвч Ninfl	condom
-тавилга	n	wiktionary	kept	default (corpus silent)	тавилга Ninfl	furniture
+тавилга	n	wiktionary	kept	default (corpus silent)	тавилга Ninfl-NoPl	furniture
 боошиг	n	wiktionary	rejected	not in corpus		barrel
 хэбид	n	wiktionary	rejected	not in corpus		kibitka
 цөлхөөв	n	wiktionary	rejected	not in corpus		ruble
@@ -647,7 +647,6 @@ lemma	pos	source	decision	evidence	spelling	gloss
 эш	n	llm	kept	llm 5/6 (corpus silent)	эш Ninfl	trace
 буурал	adj	llm	kept	llm 4/5 (corpus silent)	буурал Adj	gray-haired
 улаанхус	n	llm	kept	llm 5/6 (corpus silent)	улаанхус Ninfl	red pine
-дайчид	n	llm	kept	default (corpus silent)	дайчид Ninfl	fighters
 архаг	adj	llm	kept	llm 1/5 (corpus silent)	архаг Adj	chronic
 даралтат	adj	llm	kept	llm 4/5 (corpus silent)	даралтат Adj	compressed, pressured
 сарнай	n	llm	kept	llm 3/6 (corpus silent)	сарнай Ninfl	rose

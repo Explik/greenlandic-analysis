@@ -142,6 +142,7 @@ class Lemma:
     cells_source: str = ""           # wiktionary, llm
     hidden_n: bool | None = None     # Wiktionary's "hidden-n declension" / "regular declension"
     transitive: bool | None = None
+    plural: str = ""                 # the plural the LLM gave for this noun (эмэгтэй -> эмэгтэйчүүд)
 
 
 FORM_GLOSS = re.compile(r"\b(singular|plural|possessive|genitive|accusative|dative|ablative|instrumental|"
@@ -203,6 +204,23 @@ def stage_wiktionary(args) -> None:
     log(f"lemmas-wiktionary.json: {len(out)} lemmas, {sum(1 for l in out if l['cells'])} with a declension table")
 
 
+PLURAL_SUFFIXES = ("чууд", "чүүд", "нууд", "нүүд", "гууд", "гүүд", "ууд", "үүд")
+
+
+def llm_plurals() -> dict[str, str]:
+    """plural -> singular, from the model's replies for nouns (эмэгтэйчүүд -> эмэгтэй)."""
+    path = CACHE / "llm-cache.json"
+    if not path.is_file():
+        return {}
+    out = {}
+    for d in json.loads(path.read_text(encoding="utf-8")).values():
+        lemma, pl = (d.get("lemma") or "").strip().lower(), (d.get("pl") or "").strip().lower()
+        if (d.get("pos") == "noun" and LEMMA_OK.match(lemma) and LEMMA_OK.match(pl) and pl != lemma
+                and pl.endswith(("д", "с", "нар"))):      # plurals end in -д or -с (-ууд, -чууд, -ид, -с)
+            out.setdefault(pl, lemma)
+    return out
+
+
 def load_lemmas() -> list[Lemma]:
     out: dict[tuple[str, str], Lemma] = {}
     for name in ("lemmas-wiktionary.json", "lemmas-llm.json"):
@@ -217,6 +235,26 @@ def load_lemmas() -> list[Lemma]:
         for l in out.values():
             if l.pos == "v" and l.transitive is None and isinstance(tr.get(l.lemma), bool):
                 l.transitive = tr[l.lemma]
+    # plurals the model gave, for nouns with no declension table; and a "lemma" that is really
+    # another noun's plural (эмэгтэйчүүд) goes in as that noun's plural instead
+    plural_of: dict[str, str] = {}
+    for pl, lemma in llm_plurals().items():
+        if (lemma, "n") in out and pl != lemma:
+            plural_of[pl] = lemma
+            lem = out[(lemma, "n")]
+            if "pl" not in lem.cells and not lem.plural:
+                lem.plural = pl
+    for (lemma, pos) in list(out):      # эрэгтэйчүүд = эрэгтэй + -чүүд
+        suffix = next((x for x in PLURAL_SUFFIXES if pos == "n" and lemma.endswith(x)), None)
+        single = lemma[: -len(suffix)] if suffix else ""
+        if single and (single, "n") in out and lemma not in plural_of:
+            plural_of[lemma] = single
+            lem = out[(single, "n")]
+            if "pl" not in lem.cells and not lem.plural:
+                lem.plural = lemma
+    for (lemma, pos) in list(out):      # only the model's lemmas: Wiktionary's зүүд "dream" stays
+        if pos == "n" and lemma in plural_of and out[(lemma, pos)].source == "llm":
+            del out[(lemma, pos)]
     # a noun that is also a verb's infinitive (орших) or an adjective (олон) only repeats
     # readings the verb (<ger>) or the adjective (<adj><subst>) already gives
     return [l for k, l in out.items() if not (l.pos == "n" and ((l.lemma, "v") in out or (l.lemma, "adj") in out))]
@@ -551,6 +589,13 @@ def stage_select(args) -> None:
             elif pl not in paradigms[k].get(NOUN_CELLS["pl"], ()) and LEMMA_OK.match(pl):   # irregular plural
                 cls = cls + "-NoPl" if cls == "Ninfl-ExtraN" else "Ninfl-NoPl"
                 extra_pl = pl
+        elif lem.pos == "n" and lem.plural:
+            # the model's plural, when the corpus has it more often than the generated one
+            generated = paradigms[k].get(NOUN_CELLS["pl"], set())
+            if (lem.plural not in generated and freq.get(lem.plural, 0) >= MIN_COUNT
+                    and freq.get(lem.plural, 0) > max((freq.get(g, 0) for g in generated), default=0)):
+                cls = cls + "-NoPl" if cls == "Ninfl-ExtraN" else "Ninfl-NoPl"
+                extra_pl = lem.plural
         blocks[LEXICON[lem.pos]].append(lexc_line(v.lemma, Variant(v.stem, cls, v.lemma, 0, v.stem2, v.cls2), lem.gloss))
         if extra_pl:
             blocks[LEXICON[lem.pos]].append(lexc_line(v.lemma, Variant(extra_pl, "Ninfl-Pl", v.lemma, 0), "plural"))

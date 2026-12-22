@@ -65,7 +65,9 @@ about 2,500 nouns, 1,550 adjectives, 770 verbs and 250 adverbs. `scripts/build_k
    Wiktionary's declension table wins. Without a table, or when the table matches no variant, the
    variant with the most forms found in the Mongolian Wikipedia word count wins, and ties go to the
    most regular spelling. A lemma none of whose forms occurs in Wikipedia is left out. A plural that
-   differs from the generated one is listed as its own stem (`Ninfl-Pl`).
+   differs from the generated one is listed as its own stem (`Ninfl-Pl`): Wiktionary's, or the
+   model's when the corpus has it more often (*эмэгтэй* → *эмэгтэйчүүд*, *жуулчин* → *жуулчид*). A
+   "lemma" the model gave that is really such a plural (*эмэгтэйчүүд*) is not listed on its own.
 
 Wiktionary's verb entries rarely say whether a verb is transitive: the model decides between
 `Vinfl-TV` and `Vinfl-IV`. Glosses in `extra.lexc` are Wiktionary's or the model's.

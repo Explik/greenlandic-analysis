@@ -157,7 +157,7 @@ KHK_GLOSSES = {
     "abl": "ablative: from", "ins": "instrumental: with, by", "com": "comitative: together with",
     "dir": "directive: towards", "refl": "reflexive possessive: one's own", "px": "-х: the one of … (mine, yours)",
     "coop": "cooperative: (several) together", "neg": "negation", "inf": "infinitive -х (present-future)",
-    "past": "past tense", "aor": "present-future", "evid": "evidential past", "hab": "habitual",
+    "past": "past tense", "past_def": "definite past: did (just now, for certain)", "aor": "present-future", "evid": "evidential past", "hab": "habitual",
     "imp": "imperative", "sug": "suggestive: why don't you", "vol": "voluntative: let's",
     "gna": "converb: and, -ing", "gna_cnd": "conditional converb: if", "gna_imp": "imperfective converb: while",
     "gna_prf": "perfective converb: having done", "der_la": "verb-forming suffix: makes a verb of the noun or adjective", "gna_until": "converb: until",

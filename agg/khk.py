@@ -41,8 +41,27 @@ def contrast(analysis: str) -> tuple[str, str] | None:
 INF = "<inf>"     # not an Apertium tag: marks the infinitive step of a negative (мэдэх in мэдэхгүй)
 
 
+DEF_PAST = "<past_def>"   # not an Apertium tag: the definite past -в, Apertium's <past><frm>
+
+
 def adjust(steps: list) -> list:
-    return _independent_genitive(_negative_on_infinitive(_coop_first(steps)))
+    return _independent_genitive(_negative_on_infinitive(_definite_past(_coop_first(steps))))
+
+
+def _definite_past(steps: list) -> list:
+    """The definite past -в is one ending on the stem: ав- → авав (/ав +ав/), not built on авсан.
+
+    Apertium tags it <past><frm>, so the past (-сан) is added first and -в looks like a change of
+    it: /ав +сан ±ав/. The -сан step is taken out and the -в step takes its tags.
+    """
+    from .build import Step
+
+    last = steps[-1] if steps else None
+    if (len(steps) < 3 or not last.analysis.endswith("<past><frm>")
+            or not steps[-2].analysis.endswith("<past>")):
+        return steps
+    tags = [DEF_PAST if t == "<past>" else t for t in steps[-2].tags_added + last.tags_added if t != "<frm>"]
+    return steps[:-2] + [Step(last.form, last.analysis, tags, status=last.status, note=last.note)]
 
 
 DER_LA = "<der_la>"   # not an Apertium tag: the verb-forming -лА of a stem such as нэрлэ-

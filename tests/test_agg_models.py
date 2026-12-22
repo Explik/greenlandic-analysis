@@ -199,6 +199,9 @@ def test_mongolian_patched_forms():
                            ("хүүхдүүдтэйгээ", "/хүүхэд ±дүүд +тэй +гээ/ → хүүхдүүдтэйгээ"),
                            # the instrumental -аар/-ээр/-оор; a hidden-н noun takes it without н
                            ("автобусаар", "/автобус +аар/ → автобусаар"), ("номоор", "/ном +оор/ → номоор"),
+                           # the definite past -в is one ending on the stem, not built on -сан
+                           ("авав", "/ав +ав/ → авав"), ("болов", "/бол +ов/ → болов"), ("байв", "/бай +в/ → байв"),
+                           ("байцгаав", "/бай +цгаа +в/ → байцгаав"),
                            ("байцгаахгүй", "/бай +цгаа +х +гүй/ → байцгаахгүй"),
                            ("байцгаагаагүй", "/бай +цгаа +гаагүй/ → байцгаагаагүй"),
                            ("явна", "/яв +на/ → явна"), ("ярина", "/ярь -ина/ → ярина")]:
@@ -216,6 +219,8 @@ def test_mongolian_patched_forms():
     steps = build_up(m.analyse("нэрлэдэг")[0][0], lang, m, word="нэрлэдэг")
     assert [s.form for s in steps] == ["нэр", "нэрлэ-", "нэрлэдэг"]
     assert steps[0].analysis == "нэр<n><nom>" and "verb-forming" in steps[1].gloss
+    steps = build_up(m.analyse("авав")[0][0], lang, m, word="авав")
+    assert [s.form for s in steps] == ["ав-", "авав"] and "definite past" in steps[1].gloss
     assert "уу<qst>" in [a for a, _ in m.analyse("уу")]
     assert m.generate("бол<v><iv><aor>") == ["болно"]      # unpatched: болна
     assert m.generate("нар<n><ins>") == ["нараар"]         # hidden н: unpatched нарнаар

@@ -17,6 +17,16 @@ WORDS = {
             "დაწერეს", "გამიკეთებია", "გაეკეთებინათ", "გამოვიყენებთ"],
 }
 
+# stems from vendor/apertium-khk/extra.lexc: a hidden-н noun (Wiktionary's table), a cluster verb
+# (-на takes a vowel), a verb whose cluster opens (амр- / амар-), a verb from the LLM
+EXTRA_READINGS = [("автобусны", "автобус<n><gen>"), ("автобусаар", "автобус<n><ins>"),
+                  ("гомдоно", "гомд<v><iv><aor>"), ("гомдсон", "гомд<v><iv><past>"),
+                  ("амарна", "амар<v><iv><aor>"), ("амрах", "амар<v><iv><ger><nom>"),
+                  ("бичнэ", "бич<v><tv><aor>"), ("судалгааны", "судалгаа<n><gen>")]
+EXTRA_BUILDS = [("автобусны", "/автобус +ны/ → автобусны"), ("гомдоно", "/гомд +оно/ → гомдоно"),
+                ("амарна", "/амар +на/ → амарна"), ("ашигласан", "/ашигла +сан/ → ашигласан"),
+                ("орчуулгын", "/орчуулга ±ын/ → орчуулгын")]
+
 _cache = {}
 
 
@@ -170,13 +180,40 @@ def test_mongolian_patched_forms():
                            ("үзье", "/үз +ье/ → үзье"), ("тоглоё", "/тогло +ё/ → тоглоё"),
                            ("өгнө", "/өг +нө/ → өгнө"), ("суугаарай", "/суу +гаарай/ → суугаарай"),
                            # the negative is one ending with the tense, not built on -сан / -на
-                           ("яваагүй", "/яв +аагүй/ → яваагүй"), ("байхгүй", "/бай +хгүй/ → байхгүй"),
+                           ("яваагүй", "/яв +аагүй/ → яваагүй"), ("байхгүй", "/бай +х +гүй/ → байхгүй"),
+                           # the negative present-future is built on the infinitive
+                           ("мэдэхгүй", "/мэд +эх +гүй/ → мэдэхгүй"),
+                           # a pronoun's -х form is built on its genitive
+                           ("чинийх", "/чиний +х/ → чинийх"), ("минийх", "/миний +х/ → минийх"),
+                           ("байцгаахгүй", "/бай +цгаа +х +гүй/ → байцгаахгүй"),
                            ("байцгаагаагүй", "/бай +цгаа +гаагүй/ → байцгаагаагүй"),
                            ("явна", "/яв +на/ → явна"), ("ярина", "/ярь -ина/ → ярина")]:
         steps = build_up(m.analyse(word)[0][0], lang, m, word=word)
-        assert notation(steps) == expected
+        assert lang.summary(steps) == expected
+    steps = build_up(m.analyse("чинийх")[0][0], lang, m, word="чинийх")
+    assert [s.form for s in steps] == ["чи", "чиний", "чинийх"]
     assert "уу<qst>" in [a for a, _ in m.analyse("уу")]
     assert m.generate("бол<v><iv><aor>") == ["болно"]      # unpatched: болна
+    assert m.generate("нар<n><ins>") == ["нараар"]         # hidden н: unpatched нарнаар
+    assert m.generate("яв<v><iv><ger><abl>") == ["явахаас"]  # unpatched явхаас
+    # a verb whose cluster opens before a consonant: амьдр- / амьдар-, эхл- / эхэл-
+    assert m.generate("амьдар<v><iv><aor>") == ["амьдарна"]
+    assert m.generate("амьдар<v><iv><ger><nom>") == ["амьдрах"]
+    assert m.generate("эхэл<v><iv><ger><nom>") == ["эхлэх"]
+    assert m.generate("эхэл<v><iv><past>") == ["эхэлсэн"]
+
+
+def test_mongolian_extra_stems():
+    """Stems from vendor/apertium-khk/extra.lexc, with the class the corpus chose."""
+    if not models_present("khk"):
+        pytest.skip("apertium-khk not installed")
+    from agg.build import notation
+    m, lang = morph("khk"), LANGUAGES["khk"]
+    for word, analysis in EXTRA_READINGS:
+        assert analysis in [a for a, _ in m.analyse(word)], word
+    for word, expected in EXTRA_BUILDS:
+        steps = build_up(m.analyse(word)[0][0], lang, m, word=word)
+        assert notation(steps) == expected
 
 
 def test_vendored_mongolian_replaces_an_older_copy(tmp_path):
@@ -199,7 +236,7 @@ def test_mongolian_positive_negative_contrast():
     m, lang = morph("khk"), LANGUAGES["khk"]
     for word, expected in [("яваагүй", "Positive: /яв +сан/ → явсан"),
                            ("явсан", "Negative: /яв +аагүй/ → яваагүй"),
-                           ("явна", "Negative: /яв +ахгүй/ → явахгүй"),
+                           ("явна", "Negative: /яв +ах +гүй/ → явахгүй"),
                            ("байцгаагаагүй", "Positive: /бай +цгаа +сан/ → байцгаасан")]:
         label, steps = contrast(m.analyse(word)[0][0], lang, m)
         assert f"{label}: {notation(steps)}" == expected

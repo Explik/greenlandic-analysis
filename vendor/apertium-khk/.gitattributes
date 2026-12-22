@@ -1,3 +1,5 @@
 khk.patch text eol=lf
 build.sh text eol=lf
 *.att.gz binary
+extra.lexc text eol=lf
+extra-review.tsv text eol=lf

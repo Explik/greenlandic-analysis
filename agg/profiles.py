@@ -144,7 +144,8 @@ _khk_noun = [
 # voice suffix: causative, passive and reciprocal are not in the transducer.
 _khk_verb = [
     slot("coop", "coop"),
-    slot("neg", "neg", anchor=True),     # fused with the tense: яв +аагүй (past), яв +ахгүй (aor)
+    slot("neg", "neg", anchor=True),     # fused with the past (яв +аагүй); the present-future is
+                                         # split by khk.adjust: яв +ах +гүй
     slot("form", "past aor evid hab imp sug vol gna gna_cnd gna_imp gna_prf gna_until "
                  "ger ger_imp ger_prf ifi infm", anchor=True),
     slot("case", _KHK_CASES, "nom"),
@@ -153,14 +154,16 @@ _khk_verb = [
 KHK_GLOSSES = {
     "pl": "plural", "acc": "accusative (object)", "gen": "genitive: of", "dat": "dative-locative: to, at, in",
     "abl": "ablative: from", "ins": "instrumental: with, by", "com": "comitative: together with",
-    "dir": "directive: towards", "refl": "reflexive possessive: one's own", "px": "possessive",
-    "coop": "cooperative: (several) together", "neg": "negation",
+    "dir": "directive: towards", "refl": "reflexive possessive: one's own", "px": "-х: the one of … (mine, yours)",
+    "coop": "cooperative: (several) together", "neg": "negation", "inf": "infinitive -х (present-future)",
     "past": "past tense", "aor": "present-future", "evid": "evidential past", "hab": "habitual",
     "imp": "imperative", "sug": "suggestive: why don't you", "vol": "voluntative: let's",
     "gna": "converb: and, -ing", "gna_cnd": "conditional converb: if", "gna_imp": "imperfective converb: while",
     "gna_prf": "perfective converb: having done", "gna_until": "converb: until",
     "ger": "participle", "ger_imp": "imperfective participle", "ger_prf": "perfective participle: (who) did",
     "ifi": "witnessed past", "subst": "used as a noun",
+    "pers": "personal pronoun", "p1": "1st person", "p2": "2nd person", "p3": "3rd person",
+    "sg": "singular", "frm": "formal",
 }
 
 MONGOLIAN = Language(
@@ -180,9 +183,11 @@ MONGOLIAN = Language(
     vowels=frozenset("аэиоуөүыяеёюАЭИОУӨҮЫЯЕЁЮ"),
     adjust=khk.adjust,
     contrast=khk.contrast,
+    summary=khk.summary,
     contrast_help="For a past or present-future verb, also build up its negative (явсан → яваагүй) "
                   "or, for a negative, its positive (яваагүй → явсан).",
-    note="Apertium's Mongolian dictionary is small, so many words and verbs are not found. "
+    note="Apertium's Mongolian dictionary, with about 5,000 stems added from Wiktionary and Mongolian "
+         "Wikipedia, still misses some words. "
          "Of the voice suffixes only the cooperative -цгаа- is covered.",
 )
 

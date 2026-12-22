@@ -38,7 +38,72 @@ def contrast(analysis: str) -> tuple[str, str] | None:
     return None
 
 
+INF = "<inf>"     # not an Apertium tag: marks the infinitive step of a negative (мэдэх in мэдэхгүй)
+
+
 def adjust(steps: list) -> list:
+    return _independent_genitive(_negative_on_infinitive(_coop_first(steps)))
+
+
+def _is_pronoun_genitive(step) -> bool:
+    return "<prn><pers>" in step.analysis and step.analysis.endswith("<gen>")
+
+
+def _independent_genitive(steps: list) -> list:
+    """A pronoun's -х form is its genitive plus -х: чи → чиний → чинийх (/чиний +х/).
+
+    Apertium generates it in one piece (чи<prn><pers><p2><sg><px>), so the genitive, the same
+    form without -х, is put in as a step of its own.
+    """
+    from .build import Step
+
+    last = steps[-1] if steps else None
+    if (len(steps) < 2 or "<prn>" not in last.analysis or not last.analysis.endswith("<px>")
+            or not last.form.lower().endswith("х")):
+        return steps
+    genitive = last.form[:-1]
+    if genitive.lower() == steps[-2].form.rstrip("-").lower():
+        return steps
+    analysis = last.analysis[: -len("<px>")] + "<gen>"
+    gen_tags = [t for t in last.tags_added if t != "<px>"] + ["<gen>"]
+    return steps[:-1] + [Step(genitive, analysis, gen_tags, status=last.status),
+                         Step(last.form, last.analysis, ["<px>"], status=last.status, note=last.note)]
+
+
+def summary(steps: list) -> str:
+    """The learner line. A personal pronoun's genitive is irregular (би → миний), so a form built
+    on it starts from it: /чиний +х/ → чинийх, not /чи +ний +х/."""
+    from .build import notation
+
+    i = next((k for k, s in enumerate(steps[:-1]) if _is_pronoun_genitive(s)), None)
+    if i is None:
+        return notation(steps)
+    parts = [steps[i].form] + [s.notation for s in steps[i + 1:] if s.notation]
+    return f"/{' '.join(parts)}/ → {steps[-1].form}"
+
+
+def _negative_on_infinitive(steps: list) -> list:
+    """The negative present-future is the infinitive plus -гүй: мэд- → мэдэх (+эх) → мэдэхгүй (+гүй).
+
+    Apertium generates it in one piece (мэд<v><tv><aor><neg>), so the infinitive, the same form
+    without -гүй, is put in as a step of its own (analysis мэд<v><tv><ger><nom>).
+    """
+    from .build import Step
+
+    last = steps[-1] if steps else None
+    if (len(steps) < 2 or not last.analysis.endswith("<aor><neg>")
+            or not last.form.lower().endswith("гүй") or "<neg>" not in last.tags_added):
+        return steps
+    infinitive = last.form[: -len("гүй")]
+    if infinitive.lower() == steps[-2].form.rstrip("-").lower():
+        return steps
+    analysis = last.analysis[: -len("<aor><neg>")] + "<ger><nom>"
+    inf_tags = [INF if t == "<aor>" else t for t in last.tags_added if t != "<neg>"] or [INF]
+    return steps[:-1] + [Step(infinitive, analysis, inf_tags, status=last.status),
+                         Step(last.form, last.analysis, ["<neg>"], status=last.status, note=last.note)]
+
+
+def _coop_first(steps: list) -> list:
     """Verbs: the cooperative -цгаа- comes before the tense ending.
 
     The finite ending is an anchor, so it is added first (бай- → байна → байцгаана), which

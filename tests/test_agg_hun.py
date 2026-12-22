@@ -131,3 +131,98 @@ def test_build_up_recovers_the_base_form_and_the_changed_stem():
     assert "files this word under kez" in steps[0].note
     assert steps[1].ending == "-ek" and steps[1].notation == "+ek"
     assert "stem vowel shortens: kéz → kez-" in steps[1].note
+
+
+@pytest.mark.parametrize("form,expected", [
+    ("ültettem", "ültett"), ("ültettünk", "ültett"), ("ültette", "ültett"),
+    ("olvastam", "olvast"), ("vártatok", "várt"), ("tanultak", "tanult"), ("ház", None),
+])
+def test_past_stem(form, expected):
+    assert hun.past_stem(form) == expected
+
+
+def test_past_tense_builds_on_the_past_stem_not_the_third_person():
+    from agg.build import notation
+    gen = FakeMorph({
+        "ültet<vblex><pri><p3><sg>": ["ültet"],
+        "ültet<vblex><past><p3><sg>": ["ültetett"],
+        "ültet<vblex><past><p1><sg>": ["ültettem"],
+    })
+    steps = build_up("ültet<vblex><past><p1><sg>", HUNGARIAN, gen, word="ültettem")
+    assert [s.form for s in steps] == ["ültet", "ültett-", "ültettem"]
+    assert notation(steps) == "/ültet +t +em/ → ültettem"
+    assert [s.ending for s in steps] == ["", "-t", "-em"]
+    assert "the 3rd person singular is ültetett" in steps[1].note
+    assert steps[2].tags_added == ["<p1>"]
+
+
+def test_third_person_singular_past_keeps_its_linking_vowel():
+    from agg.build import notation
+    gen = FakeMorph({"ültet<vblex><pri><p3><sg>": ["ültet"], "ültet<vblex><past><p3><sg>": ["ültetett"]})
+    steps = build_up("ültet<vblex><past><p3><sg>", HUNGARIAN, gen, word="ültetett")
+    assert notation(steps) == "/ültet +ett/ → ültetett"
+
+
+def test_present_tense_person_ending_is_one_step():
+    from agg.build import notation
+    gen = FakeMorph({
+        "olvas<vblex><pri><p3><sg>": ["olvas"],
+        "olvas<vblex><pri><p1><sg>": ["olvasok"],
+        "olvas<vblex><pri><def><p1><sg>": ["olvasom"],
+    })
+    steps = build_up("olvas<vblex><pri><def><p1><sg>", HUNGARIAN, gen, word="olvasom")
+    assert [s.form for s in steps] == ["olvas", "olvasom"]
+    assert notation(steps) == "/olvas +om/ → olvasom"
+    assert steps[1].tags_added == ["<p1>", "<def>"]
+    assert steps[1].ending == "-om"
+
+
+def test_person_steps_after_a_derivation_are_merged_but_the_derivation_stays():
+    from agg.build import notation
+    gen = FakeMorph({
+        "olvas<vblex><pri><p3><sg>": ["olvas"],
+        "olvas<vblex><pot><pri><p3><sg>": ["olvashat"],
+        "olvas<vblex><pot><pri><p1><sg>": ["olvashatok"],
+        "olvas<vblex><pot><pri><p1><pl>": ["olvashatunk"],
+    })
+    steps = build_up("olvas<vblex><pot><pri><p1><pl>", HUNGARIAN, gen, word="olvashatunk")
+    assert notation(steps) == "/olvas +hat +unk/ → olvashatunk"
+
+
+@pytest.mark.parametrize("prev,cur,expected", [
+    ("olvas", "olvasson", "±jon"),
+    ("olvas", "olvassunk", "±junk"),
+    ("olvas", "olvassuk", "±juk"),
+    ("olvas", "olvass", "±j"),
+    ("vár", "várjon", "+jon"),          # j written: a plain plus
+    ("ültet", "ültessen", "±jen"),      # t + j → ss
+    ("tanít", "tanítson", "±jon"),      # t + j → ts
+    ("néz", "nézzen", "±jen"),
+])
+def test_j_mood_notation(prev, cur, expected):
+    assert hun.underlying(prev, cur, ["<subj>"]) == expected
+    assert hun.underlying(prev, cur, ["<imp>"]) == expected
+
+
+def test_j_mood_note():
+    assert "-j- assimilates to the stem's final s (written ss)" in hun.explain("olvas", "olvasson", ["<subj>"], base=True)
+    note = hun.explain("ültet", "ültessen", ["<imp>"], base=True)
+    assert note == "-j- assimilates to the stem's final t (written ss)"     # no stem-change note
+
+
+def test_mood_and_person_ending_are_one_step():
+    from agg.build import notation
+    gen = FakeMorph({
+        "olvas<vblex><pri><p3><sg>": ["olvas"],
+        "olvas<vblex><subj><p3><sg>": ["olvasson"],
+        "olvas<vblex><subj><p1><pl>": ["olvassunk"],
+        "olvas<vblex><subj><def><p1><pl>": ["olvassuk"],
+        "olvas<vblex><cond><p3><sg>": ["olvasna"],
+        "olvas<vblex><cond><p1><sg>": ["olvasnék"],
+    })
+    steps = build_up("olvas<vblex><subj><def><p1><pl>", HUNGARIAN, gen, word="olvassuk")
+    assert [s.form for s in steps] == ["olvas", "olvassuk"]
+    assert notation(steps) == "/olvas ±juk/ → olvassuk"
+    assert steps[1].tags_added == ["<subj>", "<p1>", "<pl>", "<def>"]
+    steps = build_up("olvas<vblex><cond><p1><sg>", HUNGARIAN, gen, word="olvasnék")
+    assert notation(steps) == "/olvas +nék/ → olvasnék"

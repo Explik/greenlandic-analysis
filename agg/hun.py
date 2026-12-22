@@ -147,6 +147,12 @@ def explain(prev: str, cur: str, added: list[str], base: bool = False) -> str:
                 assimilated = True
                 notes.append(f"{family}: v assimilates to the final {cons} (written {doubled(cons)})"
                              f"; {harmony(prev)} vowels → -{chosen}")
+        elif t in J_MOODS:
+            stem = j_stem(prev, cur)
+            if stem:
+                assimilated = True
+                joined = stem[len(p) - 1:] if stem.lower().startswith(p[:-1]) else stem
+                notes.append(f"-j- assimilates to the stem's final {p[-1]} (written {joined[-2:]})")
         elif t in FAMILIES:
             variants = FAMILIES[t]
             hit = next((v for v in variants if c.endswith(v)), None)
@@ -171,14 +177,52 @@ def explain(prev: str, cur: str, added: list[str], base: bool = False) -> str:
     return "; ".join(notes)
 
 
+J_MOODS = {"subj", "imp"}      # Apertium tags the -j- mood (subjunctive / imperative) either way
+
+
+def j_stem(prev: str, cur: str) -> str | None:
+    """The stem as written before the assimilated -j- ending, or None if j is written.
+
+    olvas + jon → olvas|son (s doubled), néz + zen → néz|zen, ültet + jen → ültes|sen,
+    tanít + jon → tanít|son. Returns the part of ``cur`` that replaces ``prev`` + j.
+    """
+    p, c = prev.lower(), cur.lower()
+    if c.startswith(p + "j"):
+        return None
+    cons = final_consonant(p)
+    if cons and c.startswith(p[: -len(cons)] + doubled(cons)):
+        return cur[: len(p) + 1]                       # olvass, nézz
+    if p.endswith("t"):
+        for alt in (p[:-1] + "ss", p + "s"):           # ültet → ültess, tanít → taníts
+            if c.startswith(alt):
+                return cur[: len(alt)]
+    return None
+
+
+def j_ending(prev: str, cur: str) -> str | None:
+    """Notation for a -j- mood step: +jon when j is written, ±jon when it assimilates."""
+    p, c = prev.lower(), cur.lower()
+    if c.startswith(p + "j"):
+        return "+" + cur[len(prev):]
+    stem = j_stem(prev, cur)
+    if stem:
+        return "±j" + cur[len(stem):]
+    return None
+
+
 def underlying(prev: str, cur: str, added: list[str]) -> str | None:
     """Notation for a step whose original ending the surface hides, else None.
 
-    -val/-vel and -vá/-vé are shown as written before assimilation (/bot ±val/ → bottal);
+    -val/-vel and -vá/-vé are shown as written before assimilation (/bot ±val/ → bottal),
+    and so is the -j- of the subjunctive (/olvas ±jon/ → olvasson);
     Changed stems are handled by :func:`alternant`.
     """
     tags = _tags(added)
     p, c = prev.lower(), cur.lower()
+    if J_MOODS & set(tags):
+        j = j_ending(prev, cur)
+        if j:
+            return j
     if len(tags) == 1 and len(added) == 1 and tags[0] in V_ENDINGS:
         back, front = V_ENDINGS[tags[0]]
         e = back if harmony(prev) == "back" else front
@@ -233,3 +277,70 @@ def base_candidates(lemma: str) -> list[str]:
         if lemma[i] in LONG:
             out.append(lemma[:i] + LONG[lemma[i]] + lemma[i + 1:])
     return out
+
+
+# person endings after the past -t- (indefinite and definite), longest first
+PAST_PERSON_ENDINGS = sorted(
+    "am em ál él ad ed a e unk ünk uk ük atok etek otok ötök átok étek ak ek ák ék".split(),
+    key=len, reverse=True)
+
+
+def past_stem(form: str) -> str | None:
+    """ültettem → ültett, olvastam → olvast: the form up to the past -t-."""
+    for e in PAST_PERSON_ENDINGS:
+        if form.lower().endswith(e) and form[: -len(e)].lower().endswith("t"):
+            return form[: -len(e)]
+    return None
+
+
+PERSON_TAGS = {"<p1>", "<p2>", "<p3>", "<sg>", "<pl>", "<def>"}
+
+
+def adjust(steps: list) -> list:
+    """Verbs: add the person ending in one step, on the right stem.
+
+    A Hungarian person ending carries person, number and definiteness at once, so
+    building it up tag by tag gives wrong segments: olvas + ok - m (olvasom built on
+    the indefinite olvasok). The person steps are merged into one: /olvas +om/.
+
+    The conditional and the subjunctive are added together with the person ending
+    (/olvas +nék/, /olvas ±juk/ → olvassuk), not built on their 3rd person form.
+
+    In the past tense the 3rd person singular adds a linking vowel (ültetett) that
+    the other persons do not have, so building on it would give ültet + ett + em.
+    The past stem is shown instead: ültet → ültett- (+t) → ültettem (+em).
+    """
+    from .build import Step   # build imports profiles, which imports this module
+
+    steps = _merge_person_steps(steps, Step)
+    mood = next((i for i, s in enumerate(steps) if {"<cond>", "<subj>", "<imp>"} & set(s.tags_added)), None)
+    if mood is not None and mood < len(steps) - 1:     # olvasna + ék → one ending: /olvas +nék/
+        final = steps[-1]
+        tags = [t for s in steps[mood:] for t in s.tags_added]
+        steps = steps[:mood] + [Step(final.form, final.analysis, tags, status=final.status)]
+    idx = next((i for i, s in enumerate(steps) if "<past>" in s.tags_added), None)
+    if idx is None or idx == len(steps) - 1:
+        return steps                                   # no past, or plain 3rd person singular
+    final = steps[-1]
+    stem = past_stem(final.form)
+    if not stem:
+        return steps
+    past = steps[idx]
+    rest = [t for s in steps[idx + 1:] for t in s.tags_added]
+    note = f"past stem; the 3rd person singular is {past.form}" if past.form.lower() != stem.lower() else ""
+    return steps[:idx] + [
+        Step(stem + "-", past.analysis, past.tags_added, kind="stem", status="lemma", note=note),
+        Step(final.form, final.analysis, rest, status=final.status),
+    ]
+
+
+def _merge_person_steps(steps: list, Step) -> list:
+    """Merge the trailing steps that only add person / number / definiteness."""
+    j = len(steps)
+    while j - 1 >= 1 and steps[j - 1].tags_added and set(steps[j - 1].tags_added) <= PERSON_TAGS:
+        j -= 1
+    if len(steps) - j < 2:
+        return steps
+    final = steps[-1]
+    tags = [t for s in steps[j:] for t in s.tags_added]
+    return steps[:j] + [Step(final.form, final.analysis, tags, status=final.status)]

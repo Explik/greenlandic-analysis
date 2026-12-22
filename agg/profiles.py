@@ -50,6 +50,7 @@ class Language:
     vowels: frozenset[str] = frozenset()            # a "-" ending eats a final consonant only
     alternant: Callable | None = None               # (prev, cur) -> changed stem cur is built on
     base_candidates: Callable | None = None         # lemma -> possible base forms (kez → kéz)
+    adjust: Callable | None = None                  # steps -> steps, before endings are computed
 
     @property
     def model_dir(self) -> Path:
@@ -117,6 +118,7 @@ HUNGARIAN = Language(
     underlying=hun.underlying,
     alternant=hun.alternant,
     base_candidates=hun.base_candidates,
+    adjust=hun.adjust,
     vowels=frozenset(hun.VOWELS),
     note="Forms are checked with the Hungarian Hunspell dictionary; Apertium's Hungarian "
          "paradigms give some wrong forms (e.g. *botkal* for *bottal*).",

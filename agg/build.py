@@ -278,6 +278,9 @@ def build_up(analysis: str, lang: Language, fst: Morphology, word: str | None = 
     if pending and len(steps) > 1:
         steps[-1].tags_added += pending
 
+    if lang.adjust:
+        steps = lang.adjust(steps)
+
     # endings, glosses, notes
     for i, s in enumerate(steps):
         if i == 0:
@@ -288,17 +291,18 @@ def build_up(analysis: str, lang: Language, fst: Morphology, word: str | None = 
             continue
         prev = steps[i - 1]
         strip = next((e for tag, e in lang.default_endings.items() if f"<{tag}>" in prev.analysis), "")
-        s.ending, stripped = ending(prev.form.rstrip("-"), s.form, strip)
-        alt = lang.alternant(prev.form.rstrip("-"), s.form) if lang.alternant else None
+        before, cur = prev.form.rstrip("-"), s.form.rstrip("-")
+        s.ending, stripped = ending(before, cur, strip)
+        alt = lang.alternant(before, cur) if lang.alternant else None
         if alt:
-            s.ending = "-" + s.form[len(alt):]
-        s.notation = notation_ending(prev.form.rstrip("-"), s.form, lang, s.tags_added, strip)
+            s.ending = "-" + cur[len(alt):]
+        s.notation = notation_ending(before, cur, lang, s.tags_added, strip)
         s.gloss = "; ".join(tag_gloss(t, lang) for t in s.tags_added)
-        notes = []
+        notes = [s.note] if s.note else []
         if stripped:
             notes.append(f"replaces the default ending -{strip}")
         if lang.explain:
-            n = lang.explain(prev.form.rstrip("-"), s.form, s.tags_added, base=i == 1)
+            n = lang.explain(before, cur, s.tags_added, base=i == 1)
             if n:
                 notes.append(n)
         s.note = "; ".join(notes)

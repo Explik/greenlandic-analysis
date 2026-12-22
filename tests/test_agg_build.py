@@ -59,14 +59,14 @@ def test_tag_that_does_not_generate_joins_the_next_step():
 
 def test_invisible_last_tag_is_merged_into_the_last_step():
     gen = FakeMorph({
-        "olvas<vblex><pri><p3><sg>": ["olvas"],
-        "olvas<vblex><past><p3><sg>": ["olvasott"],
-        "olvas<vblex><past><p1><sg>": ["olvastam"],
-        "olvas<vblex><past><def><p1><sg>": ["olvastam"],
+        "гэр<n><nom>": ["гэр"],
+        "гэр<n><pl><nom>": ["гэрүүд"],
+        "гэр<n><pl><abl>": ["гэрүүдээс"],
+        "гэр<n><pl><abl><px>": ["гэрүүдээс"],     # same form: no visible ending
     })
-    steps = build_up("olvas<vblex><past><def><p1><sg>", HUNGARIAN, gen, word="olvastam")
-    assert forms(steps) == ["olvas", "olvasott", "olvastam"]
-    assert steps[-1].tags_added == ["<p1>", "<def>"]
+    steps = build_up("гэр<n><pl><abl><px>", MONGOLIAN, gen, word="гэрүүдээс")
+    assert forms(steps) == ["гэр", "гэрүүд", "гэрүүдээс"]
+    assert steps[-1].tags_added == ["<abl>", "<px>"]
 
 
 def test_stem_and_anchor_for_verbs():

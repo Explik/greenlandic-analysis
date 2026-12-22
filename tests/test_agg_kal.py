@@ -6,6 +6,8 @@ from agg.build import Step, build_up, supported
 from agg.profiles import GREENLANDIC, LANGUAGES
 from agg.translate import source_text
 from kal import underlying as U
+from kal.breakdown import Stage
+from scripts import download_models as giella
 
 FORMS = {
     "QAR+Der/nv": ["-qar", "+iqar"],
@@ -115,3 +117,79 @@ def test_derived_stem_before_the_first_word_is_kept(monkeypatch):
     steps = build_up(a, GREENLANDIC, MiuFst(), word="Ivittoormiuuvoq")
     assert [s.form for s in steps] == ["Ivittuut-", "Ivittoormiu-", "Ivittoormiuu-", "Ivittoormiuuvoq"]
     assert [s.notation for s in steps] == ["", "+MIU", "-U", "{+vuq}"]
+
+
+# --------------------------------------------------------------------------
+# Negatives: -NNGIT before the ending is one step with it, the positive is the contrast
+# --------------------------------------------------------------------------
+
+NEG_AJOR = "ajor+Gram/TV+NNGIT+Der/vv+Gram/Refl+Gram/IV+V+Ind+1Sg"
+POS_AJOR = "ajor+Gram/TV+Gram/Refl+V+Ind+1Sg"
+
+
+def test_negated_only_when_nngit_carries_the_ending():
+    assert K.negated(NEG_AJOR)
+    assert not K.negated(POS_AJOR)
+    assert not K.negated("neri+Gram/HV+NNGIT+Der/vv+Gram/IV+TUQ+Der/vn+N+Abs+Sg")   # nerinngitsoq: -TUQ after
+
+
+def test_contrast_candidates_flip_polarity():
+    label, cands = K.contrast(NEG_AJOR)
+    assert label == "Positive" and POS_AJOR in cands
+    label, cands = K.contrast(POS_AJOR)
+    assert label == "Negative" and NEG_AJOR in cands
+    assert K.contrast("neri+Gram/HV+V+ContNeg+4Sg") == ("Positive", ["neri+Gram/HV+V+Cont+4Sg"])
+    assert K.contrast("neri+Gram/HV+V+Imp+2Sg") is None
+    assert K.contrast("ateq+N+Abs+Sg") is None
+
+
+def test_fold_negative_drops_the_positive_word():
+    stages = [Stage("stem", "ajor-", "ajor+Gram/TV", ["ajor", "Gram/TV"]),
+              Stage("word", "ajorpunga", "ajor+Gram/TV+V+Ind+1Sg", ["V", "Ind", "1Sg"]),
+              Stage("word", "ajunngilanga", NEG_AJOR, ["NNGIT", "Der/vv", "Gram/Refl", "Gram/IV"])]
+    out = K._fold_negative(stages, NEG_AJOR, FakeFst())
+    assert [s.surface for s in out] == ["ajor-", "ajunngilanga"]
+    assert out[1].added == ["NNGIT", "Der/vv", "Gram/Refl", "Gram/IV", "V", "Ind", "1Sg"]
+    assert K._fold_negative(stages, POS_AJOR, FakeFst()) is stages
+
+
+def _kal():
+    if not giella.models_present():
+        pytest.skip("giella-kal transducers not downloaded")
+    from kal.fst import KalFST
+    return KalFST()
+
+
+def test_negative_is_one_ending_with_the_positive_for_contrast():
+    from agg.build import contrast
+    from agg.sentence import learner_lines
+    m = _kal()
+    analysis = next(a for a, _ in m.analyse("Ajunngilanga") if a.startswith("ajor+"))
+    steps = build_up(analysis, GREENLANDIC, m, word="Ajunngilanga")
+    assert [s.form for s in steps] == ["Ajor-", "Ajunngilanga"]
+    assert K.summary(steps) == "/ajor -NNGIT {±laŋa}/ → Ajunngilanga"
+    label, other = contrast(analysis, GREENLANDIC, m)
+    assert label == "Positive" and K.summary(other) == "/ajor {+vuŋa}/ → ajorpunga"
+    other[-1].translation = "I am bad"
+    lines = learner_lines(steps, GREENLANDIC, None, (label, other))
+    assert lines[-1] == "Positive, for contrast: /ajor {+vuŋa}/ → ajorpunga = I am bad"
+
+    label, other = contrast(m.analyse("Ajorpunga")[0][0], GREENLANDIC, m)
+    assert label == "Negative" and K.summary(other) == "/ajor -NNGIT {±laŋa}/ → ajunngilanga"
+
+
+def test_negative_after_a_derivation_is_built_on_its_stem():
+    m = _kal()
+    for analysis, _ in m.analyse("ilinniartinngilaa"):
+        if "TIP" in analysis and K.negated(analysis):
+            steps = build_up(analysis, GREENLANDIC, m, word="ilinniartinngilaa")
+            assert [s.form for s in steps][-2:] == ["ilinniartip-", "ilinniartinngilaa"]
+            assert steps[-1].notation == "-NNGIT {-laa}"
+
+
+def test_the_contrast_is_translated():
+    from agg.translate import translate_contrast
+    other = [Step("ajor-", "ajor"), Step("ajorpunga", POS_AJOR)]
+    assert translate_contrast(("Positive", other), GREENLANDIC, "google", google=lambda texts: ["I am bad"]) == []
+    assert other[-1].translation == "I am bad" and other[0].translation is None
+    assert translate_contrast(None, GREENLANDIC, "google", google=lambda texts: 1 / 0) == []

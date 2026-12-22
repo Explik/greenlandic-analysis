@@ -75,6 +75,14 @@ def translate_steps(steps: list[Step], lang: Language, method: str = "auto",
     return messages
 
 
+def translate_contrast(opposite: tuple[str, list[Step]] | None, lang: Language, method: str = "auto",
+                       google: Google | None = None, llm: Llm | None = None) -> list[str]:
+    """Translate the contrast's word (Ajorpunga for Ajunngilanga), the form the learner line shows."""
+    if not opposite or not opposite[1]:
+        return []
+    return translate_steps(opposite[1][-1:], lang, method, google=google, llm=llm)
+
+
 # --------------------------------------------------------------------------
 # OpenAI
 # --------------------------------------------------------------------------
@@ -150,4 +158,53 @@ def openai_translator(client, model: str) -> Llm:
         if getattr(msg, "refusal", None):
             raise RuntimeError(f"the model refused: {msg.refusal}")
         return parse_response(msg.content, len(steps))
+    return run
+
+
+# --------------------------------------------------------------------------
+# Whole sentences
+# --------------------------------------------------------------------------
+
+SentenceLlm = Callable[[str, Language], str]
+
+SENTENCE_PROMPT = """\
+Translate this {language} sentence into natural English for a learner. \
+Reply with the translation only, no quotes or explanations.
+"""
+
+
+def translate_sentence(sentence: str, lang: Language, method: str = "auto", google: Google | None = None,
+                       llm: SentenceLlm | None = None) -> tuple[str | None, list[str]]:
+    """The sentence's English translation and messages about unavailable services."""
+    if method not in METHODS:
+        raise ValueError(f"unknown method {method!r}")
+    messages: list[str] = []
+    if method in ("google", "auto") and google is not None:
+        try:
+            out = google([sentence])[0]
+            if method == "google" or not unusable(sentence, out):
+                return out or None, messages
+        except Exception as exc:  # noqa: BLE001
+            messages.append(f"Google Translate unavailable for the sentence: {exc}")
+    if method in ("llm", "auto") and llm is not None:
+        try:
+            out = llm(sentence, lang)
+            return (out.strip() or None) if out else None, messages
+        except Exception as exc:  # noqa: BLE001
+            messages.append(f"LLM unavailable for the sentence: {exc}")
+    return None, messages
+
+
+def openai_sentence_translator(client, model: str) -> SentenceLlm:
+    def run(sentence: str, lang: Language) -> str:
+        resp = client.chat.completions.create(
+            model=model,
+            messages=[{"role": "system", "content": SENTENCE_PROMPT.format(language=lang.name)},
+                      {"role": "user", "content": sentence}],
+            temperature=0.2,
+        )
+        msg = resp.choices[0].message
+        if getattr(msg, "refusal", None):
+            raise RuntimeError(f"the model refused: {msg.refusal}")
+        return msg.content or ""
     return run

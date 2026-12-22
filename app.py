@@ -68,6 +68,14 @@ PAGES = [
         "are checked with a spell checker. Georgian verbs are built from their bare form "
         "(*დაწერ* → *დავწერ* → *დავწერთ*), for 35 regular verbs.",
     ),
+    (
+        "pages/5_Sentence_analyser.py", "Sentence analyser (Greenlandic, Hungarian, Mongolian, Georgian)", "🧩",
+        "Takes a whole sentence in any of the endings builder's languages and builds up every word one "
+        "ending at a time (*Holnap a barátommal moziba megyünk*: /barát +om ±val/ → *barátommal*, "
+        "/mozi +ba/ → *moziba* …). The sentence is translated as a whole, and every step of every word "
+        "too. Each word gets its own table and reading choice; words the dictionary lacks are marked. "
+        "The breakdown can be downloaded as Markdown or CSV.",
+    ),
 ]
 
 for path, label, icon, description in PAGES:

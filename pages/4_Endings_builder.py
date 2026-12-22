@@ -4,28 +4,20 @@ from __future__ import annotations
 import sys
 from pathlib import Path
 
-import pandas as pd
 import streamlit as st
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from agg.build import build_up, contrast, notation, parse, supported  # noqa: E402
+from agg.build import build_up, contrast, parse, supported  # noqa: E402
 from agg.profiles import LANGUAGES  # noqa: E402
-from agg.translate import METHODS, translate_steps  # noqa: E402
-from agg.ui import get_checker, google_for, llm_for, load_morph_or_stop, underlying_ready  # noqa: E402
+from agg.sentence import learner_lines  # noqa: E402
+from agg.translate import METHODS, translate_contrast, translate_steps  # noqa: E402
+from agg.ui import LABELS, get_checker, google_for, llm_for, load_morph_or_stop, steps_editor, underlying_ready  # noqa: E402
 from kal.rag import MODELS, default_model  # noqa: E402
 
 st.set_page_config(page_title="Endings builder", page_icon="🧱", layout="wide")
 
 EXAMPLES = {"kal": "ateqarpoq", "hun": "házaimban", "khk": "гэрээсээ", "kat": "დავწერთ"}
-LABELS = {"kal": "Greenlandic", "hun": "Hungarian", "khk": "Mongolian (Khalkha)", "kat": "Georgian"}
-STATUS = {
-    "verified": "✓ verified",
-    "generated": "generated",
-    "corrected": "✎ corrected",
-    "unverified": "⚠ unverified form",
-    "lemma": "stem",
-}
 
 st.title("Endings builder")
 st.caption(
@@ -56,8 +48,7 @@ with st.form("endings"):
 # outside the form, so switching it applies at once
 show_contrast = lang.contrast is not None and st.toggle(
     "Show the opposite form for contrast (positive ↔ negative)", value=True, key="eb-contrast",
-    help="For a past or present-future verb, also build up its negative (явсан → яваагүй) "
-         "or, for a negative, its positive (яваагүй → явсан).")
+    help=lang.contrast_help)
 word = word.strip()
 if not word:
     st.stop()
@@ -81,56 +72,19 @@ steps = build_up(analysis, lang, morph, word=word, check=check)
 
 google = google_for(lang) if method in ("google", "auto") else None
 llm = llm_for(model) if method in ("llm", "auto") else None
+opposite = contrast(analysis, lang, morph) if show_contrast else None
 with st.spinner("Translating …"):
     messages = translate_steps(steps, lang, method, google=google, llm=llm)
-for m in messages:
+    messages += translate_contrast(opposite, lang, method, google=google, llm=llm)
+for m in dict.fromkeys(messages):
     st.info(m)
 if all(s.translation is None for s in steps):
     st.warning("No translations are available: the table shows what each ending means instead.")
 
-df = pd.DataFrame({
-    "Step": range(len(steps)),
-    "Form": [s.form for s in steps],
-    "Translation": [s.translation or "" for s in steps],
-    "Ending": [s.ending for s in steps],
-    "Notation": [s.notation for s in steps],
-    "Meaning of the ending": [s.gloss for s in steps],
-    "Note": [s.note for s in steps],
-    "Form check": [STATUS.get(s.status, s.status) for s in steps],
-    "Analysis": [s.analysis for s in steps],
-})
-
 st.subheader("Breakdown")
-edited = st.data_editor(
-    df,
-    hide_index=True,
-    use_container_width=True,
-    disabled=[c for c in df.columns if c != "Translation"],
-    column_config={
-        "Translation": st.column_config.TextColumn(help="Editable – refine the translation here."),
-        "Notation": st.column_config.TextColumn(
-            help="+ the ending is simply added (also after a changed stem: kéz +ek → kezek); - it eats "
-                 "the stem's last consonant (or a default ending); ± the ending itself changes "
-                 "(assimilation). A trailing hyphen marks a prefix: Georgian ვ- (დაწერ → დავწერ). "
-                 "Greenlandic: affixes in capitals (-QAR, +TIP); {+vuq} an ending whose shape depends "
-                 "on the stem; ÷ and = further boundaries from the giella-kal lexicons."),
-        "Form check": st.column_config.TextColumn(
-            help="verified: accepted by a spell checker (Hungarian), or for Greenlandic, the identified "
-                 "endings rebuild the form; corrected: the generator's form was "
-                 "rejected and the rule-built form was accepted; generated: produced by the transducer, "
-                 "no spell checker for this language."),
-    },
-    key=f"eb-table:{code}:{word}:{idx}:{method}",
-)
+edited = steps_editor(steps, key=f"eb-table:{code}:{word}:{idx}:{method}")
 
-lines = [lang.summary(steps) if lang.summary else notation(steps), ""]
-for _, row in edited.iterrows():
-    meaning = row["Translation"] or row["Meaning of the ending"]
-    lines.append(f"- {row['Form']} = {meaning}" if meaning else f"- {row['Form']}")
-opposite = contrast(analysis, lang, morph) if show_contrast else None
-if opposite:                     # Mongolian: the positive of a negative form and vice versa
-    label, other = opposite
-    lines += ["", f"{label}, for contrast: {notation(other)}"]
+lines = learner_lines(steps, lang, list(edited["Translation"]), opposite)
 markdown = "\n".join(lines)
 st.subheader("For learners")
 st.caption("The first line shows the original endings: **+** simply added, **-** eats the stem's last "

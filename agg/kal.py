@@ -10,6 +10,10 @@ step's ending is identified in learner notation by ``kal.underlying``::
     ateqarpoq   {+vuq}  indicative, 3rd person singular
 
 ``{…}`` marks an ending whose shape depends on the stem it is added to.
+
+As with the Mongolian negatives, a negation -NNGIT that comes right before the
+ending is one step with it: ajor- → Ajunngilanga, /ajor -NNGIT {±laŋa}/, not
+through the positive Ajorpunga, which ``contrast`` gives for comparison.
 """
 from __future__ import annotations
 
@@ -18,10 +22,94 @@ from typing import TYPE_CHECKING
 
 from kal import tags as T
 from kal import underlying as U
-from kal.breakdown import Stage, breakdown, describe
+from kal.breakdown import Stage, _diff, _is_affix, breakdown, describe, stem_surface
 
 if TYPE_CHECKING:
     from .build import Morphology, Step
+
+NEG = "NNGIT"
+# Moods with no -NNGIT negative; the contemporative has its own negative mood instead.
+_NO_NEGATIVE = {"Imp", "Opt"}
+_CONT = {"Cont": "ContNeg", "ContNeg": "Cont"}
+
+
+def _shape(tokens: list[str]) -> tuple[int, list[int]] | None:
+    """Index of the last part of speech and of the derivational affixes before it."""
+    pos = [i for i, t in enumerate(tokens) if i > 0 and t in T.POS]
+    if not pos:
+        return None
+    last = pos[-1]
+    return last, [i for i in range(1, last) if _is_affix(tokens[i])]
+
+
+def negated(analysis: str) -> bool:
+    """Whether -NNGIT is the last affix, the one carrying the ending (ajor+…+NNGIT+…+V+Ind+1Sg)."""
+    shape = _shape(analysis.split("+"))
+    return bool(shape and shape[1] and analysis.split("+")[shape[1][-1]] == NEG)
+
+
+def contrast(analysis: str) -> tuple[str, list[str]] | None:
+    """The same verb with the opposite polarity, as candidate analyses (the first that generates is used).
+
+    Ajunngilanga ajor+Gram/TV+NNGIT+Der/vv+Gram/Refl+Gram/IV+V+Ind+1Sg ↔ Ajorpunga
+    ajor+Gram/TV+Gram/Refl+V+Ind+1Sg. The Gram/ tags around -NNGIT differ between the two,
+    so several placements are offered. The contemporative swaps Cont ↔ ContNeg.
+    """
+    toks = analysis.split("+")
+    shape = _shape(toks)
+    if not shape or toks[shape[0]] != "V":
+        return None
+    last, affixes = shape
+    mood = toks[last + 1] if last + 1 < len(toks) else ""
+    if mood in _CONT:
+        other = toks[:last + 1] + [_CONT[mood]] + toks[last + 2:]
+        return ("Positive" if mood == "ContNeg" else "Negative"), ["+".join(other)]
+    if mood in _NO_NEGATIVE:
+        return None
+    pre, tail = toks[:last], toks[last:]
+    if affixes and toks[affixes[-1]] == NEG:
+        i = affixes[-1]
+        j = i + 1
+        while j < last and toks[j].startswith("Der/"):
+            j += 1
+        before, grams = toks[:i], toks[j:last]
+        cands = [before + grams[:k] + tail for k in range(len(grams), -1, -1)]
+        return "Positive", ["+".join(c) for c in cands]
+    start = len(pre)                       # the Gram/ tags at the end of the stem
+    while start > 1 and pre[start - 1].startswith("Gram/"):
+        start -= 1
+    valency = "Gram/TV" if any(t in T.OBJECTS for t in tail) else "Gram/IV"
+    cands = []
+    for p in range(len(pre), start - 1, -1):
+        for extra in ([valency], []):
+            c = pre[:p] + [NEG, "Der/vv"] + pre[p:] + [t for t in extra if t not in pre[p:]] + tail
+            cands.append("+".join(c))
+    return "Negative", list(dict.fromkeys(cands))
+
+
+def _fold_negative(stages: list[Stage], analysis: str, fst: Morphology) -> list[Stage]:
+    """Drop the positive word before a final -NNGIT: Ajorpunga between ajor- and Ajunngilanga.
+
+    When a word comes before the positive (ilinniarpaa, ilinniartippaa, ilinniartinngilaa), the
+    positive's stem takes its place, so the negative is still built on it: ilinniartip-.
+    """
+    if not negated(analysis):
+        return stages
+    for i, s in enumerate(stages):
+        if i and s.kind == "word" and NEG in s.added and stages[i - 1].kind == "word":
+            head = stages[:i - 1]
+            if head and head[-1].kind == "word":
+                toks = stages[i - 1].analysis.split("+")
+                prefix = toks[:_shape(toks)[0]]
+                stem, citation = stem_surface(prefix, False, fst)
+                if stem.endswith("-"):
+                    stem = stem[:1].upper() + stem[1:] if s.surface[:1].isupper() else stem
+                    head.append(Stage("stem", stem, "+".join(prefix),
+                                      _diff(prefix, head[-1].analysis.split("+")), citation))
+            before = head[-1].analysis.split("+") if head else []
+            merged = Stage(s.kind, s.surface, s.analysis, _diff(s.analysis.split("+"), before), s.citation)
+            return head + [merged] + stages[i + 1:]
+    return stages
 
 
 def _key(m: U.Morph) -> tuple[str, str, str]:
@@ -73,7 +161,7 @@ def build(analysis: str, fst: Morphology, word: str | None = None) -> list[Step]
     """Steps from the root to the full word, with each ending in learner notation."""
     from .build import Step, ending
 
-    stages = breakdown(analysis, fst, word=word)
+    stages = _fold_negative(breakdown(analysis, fst, word=word), analysis, fst)
     steps: list[Step] = []
     prev_morphs: list[U.Morph] = []
     covered: set[str] = set()              # tokens the root step already shows

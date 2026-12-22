@@ -51,7 +51,8 @@ class Language:
     alternant: Callable | None = None               # (prev, cur) -> changed stem cur is built on
     base_candidates: Callable | None = None         # lemma -> possible base forms (kez → kéz)
     adjust: Callable | None = None                  # steps -> steps, before endings are computed
-    contrast: Callable | None = None                # analysis -> (label, opposite analysis): явсан ↔ яваагүй
+    contrast: Callable | None = None                # analysis -> (label, opposite analysis or candidates): явсан ↔ яваагүй
+    contrast_help: str = ""                         # what the contrast toggle shows, for its help text
     prefixes: bool = False                          # endings may be prefixes or infixes (Georgian ვ-)
     build: Callable | None = None                   # (analysis, fst, word) -> steps: replaces the slot algorithm
     engine: str = "apertium"                        # "apertium" or "giella" (the GiellaLT Greenlandic transducers)
@@ -179,6 +180,8 @@ MONGOLIAN = Language(
     vowels=frozenset("аэиоуөүыяеёюАЭИОУӨҮЫЯЕЁЮ"),
     adjust=khk.adjust,
     contrast=khk.contrast,
+    contrast_help="For a past or present-future verb, also build up its negative (явсан → яваагүй) "
+                  "or, for a negative, its positive (яваагүй → явсан).",
     note="Apertium's Mongolian dictionary is small, so many words and verbs are not found. "
          "Of the voice suffixes only the cooperative -цгаа- is covered.",
 )
@@ -248,6 +251,9 @@ GREENLANDIC = Language(
     glosses={},
     build=kal.build,
     summary=kal.summary,
+    contrast=kal.contrast,
+    contrast_help="For a verb, also build up its negative with -NNGIT (Ajorpunga → Ajunngilanga) "
+                  "or, for a negative, its positive (Ajunngilanga → Ajorpunga).",
     engine="giella",
     note="Greenlandic: derivational affixes (-QAR have, +TIP make, -SSA will …) are added one at a "
          "time, then the inflectional ending and any clitics. Endings are identified from the "

@@ -67,7 +67,8 @@ def test_home_page_lists_every_page():
     assert not at.exception
     labels = [e.proto.label.strip("*") for e in at.get("page_link")]
     assert labels == ["Reverse lookup", "Breakdown table", "Breakdown map", "Breakdown RAG",
-                      "Endings builder (Greenlandic, Hungarian, Mongolian, Georgian)"]
+                      "Endings builder (Greenlandic, Hungarian, Mongolian, Georgian)",
+                      "Sentence analyser (Greenlandic, Hungarian, Mongolian, Georgian)"]
 
 
 def test_unknown_word():

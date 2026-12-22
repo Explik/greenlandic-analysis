@@ -119,4 +119,6 @@ class ApertiumMorph:
         return [(r, 0.0) for r in dict.fromkeys(results) if r and not r.startswith("@")]
 
     def generate(self, analysis: str) -> list[str]:
-        return [f for f in self.generator.lookup(analysis) if f and not _BAD.search(f)]
+        # "~" marks a form the post-generator would adjust (Hungarian a/az): keep the plain form
+        forms = (f.replace("~", "") for f in self.generator.lookup(analysis) if f and not _BAD.search(f))
+        return list(dict.fromkeys(f for f in forms if f))

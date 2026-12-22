@@ -34,6 +34,10 @@ with `khk.patch` applied and the stems of `extra.lexc` added.
 
 * **Place adverbs take case endings** (`Adv-Loc`): *энд*, *тэнд*, *хаана*, *наана*, *цаана* with the
   ablative (*эндээс*, *хаанаас*), the directive (*энд рүү*) and the attributive ‑х (*эндэх*, *хаанах*).
+* **Comitative ‑тай/‑тэй/‑той** (`<com>`, "with"), missing upstream: *хүүхдүүдтэй*, *номтой*, *ахтай*, and
+  the reflexive *хүүхдүүдтэйгээ*. Its vowel `{О}` follows the stem like {А} except that ө takes ‑тэй
+  (*өдөртэй*), и is transparent (*машинтай*, *бичигтэй*), a fleeting vowel stays before it (*хүүхэдтэй*,
+  *ажилтай*) and a hidden н does not appear (*нартай*).
 * **Instrumental of hidden‑н nouns** has no н: *нараар*, *шүдээр*, *алгаар* (were *нарнаар* …).
 * **The infinitive before a case ending** keeps its vowel after a consonant stem: *явахаас*,
   *үзэхийг*, *болохоос* (were *явхаас*, *үзхийг* …).

@@ -194,6 +194,9 @@ def test_mongolian_patched_forms():
                            # a place adverb takes case endings
                            ("эндээс", "/энд +ээс/ → эндээс"), ("тэндээс", "/тэнд +ээс/ → тэндээс"),
                            ("энд рүү", "/энд + рүү/ → энд рүү"),
+                           # the comitative -тай/-тэй/-той, and its reflexive
+                           ("хүүхдүүдтэй", "/хүүхэд ±дүүд +тэй/ → хүүхдүүдтэй"), ("номтой", "/ном +той/ → номтой"),
+                           ("хүүхдүүдтэйгээ", "/хүүхэд ±дүүд +тэй +гээ/ → хүүхдүүдтэйгээ"),
                            ("байцгаахгүй", "/бай +цгаа +х +гүй/ → байцгаахгүй"),
                            ("байцгаагаагүй", "/бай +цгаа +гаагүй/ → байцгаагаагүй"),
                            ("явна", "/яв +на/ → явна"), ("ярина", "/ярь -ина/ → ярина")]:
@@ -208,6 +211,10 @@ def test_mongolian_patched_forms():
     assert m.generate("бол<v><iv><aor>") == ["болно"]      # unpatched: болна
     assert m.generate("нар<n><ins>") == ["нараар"]         # hidden н: unpatched нарнаар
     assert m.generate("яв<v><iv><ger><abl>") == ["явахаас"]  # unpatched явхаас
+    # the comitative: ө takes -тэй, a fleeting vowel stays before т, no hidden н
+    for analysis, form in [("өдөр<n><com>", "өдөртэй"), ("хүүхэд<n><com>", "хүүхэдтэй"), ("ах<n><com>", "ахтай"),
+                           ("машин<n><com>", "машинтай"), ("бичиг<n><com>", "бичигтэй"), ("нар<n><com>", "нартай")]:
+        assert m.generate(analysis) == [form]
     # a verb whose cluster opens before a consonant: амьдр- / амьдар-, эхл- / эхэл-
     assert m.generate("амьдар<v><iv><aor>") == ["амьдарна"]
     assert m.generate("амьдар<v><iv><ger><nom>") == ["амьдрах"]

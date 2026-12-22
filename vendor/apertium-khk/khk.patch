@@ -1,5 +1,5 @@
 diff --git a/apertium-khk.khk.lexc b/apertium-khk.khk.lexc
-index 1d50b16..f65aea8 100644
+index 1d50b16..1a2257b 100644
 --- a/apertium-khk.khk.lexc
 +++ b/apertium-khk.khk.lexc
 @@ -68,6 +68,7 @@ Multichar_Symbols
@@ -55,7 +55,7 @@ index 1d50b16..f65aea8 100644
  
  
  LEXICON Clit-Qst
-@@ -259,8 +272,21 @@ LEXICON Cases-Normal
+@@ -259,8 +272,22 @@ LEXICON Cases-Normal
  
  %<gens%>:%>%{а%}н # ;
  
@@ -63,10 +63,11 @@ index 1d50b16..f65aea8 100644
 +%<com%>%<refl%>:%>т%{О%}йг%{А1%}%{А2%} Clit ;  ! хүүхдүүдтэйгээ, номтойгоо
 +
  %<dir%>:%>% %{Р%}%{У%}%{У%} Clit ;
- 
++%<dir%>:%>%{Р%}%{У%}%{У%} Clit ; ! written together: ажилруу, гэрлүү (read, not generated) ! Dir/LR
++
 +! The imperfective verbal noun (яваа) takes these cases. Not the dative: яваад is the perfective converb.
 +LEXICON Cases-Impf
-+
+ 
 +%<nom%>: Clit ;
 +%<acc%>:%>%{I%}%{й%}г Clit ;               ! байгааг
 +%<nom%>%<refl%>:%>%{г%}%{А1%}%{А2%} Clit ;  ! яваагаа
@@ -77,7 +78,7 @@ index 1d50b16..f65aea8 100644
  
  LEXICON Cases-ExtraN
  
-@@ -275,8 +301,8 @@ LEXICON Cases-ExtraN
+@@ -275,8 +302,8 @@ LEXICON Cases-ExtraN
  %<abl%>:%>%{Н%}%{А1%}%{А2%}с Clit ;
  %<abl%>%<refl%>:%>%{Н%}%{А1%}%{А2%}с%>%{А1%}%{А2%} Clit ;
  
@@ -88,7 +89,7 @@ index 1d50b16..f65aea8 100644
  
  %<dat%>:%>%{а%}%{Н%}д Clit ;               ! (with exceptional forms in т)
  %<dat%>%<refl%>:%>%{Н%}д%{А1%}%{А2%} Clit ;  ! (with exceptional forms in т)
-@@ -285,6 +311,9 @@ LEXICON Cases-ExtraN
+@@ -285,7 +312,11 @@ LEXICON Cases-ExtraN
  
  %<gens%>:%>%{а%}н # ;
  
@@ -96,9 +97,11 @@ index 1d50b16..f65aea8 100644
 +%<com%>%<refl%>:%>т%{О%}йг%{А1%}%{А2%} Clit ;  ! хүүхдүүдтэйгээ, номтойгоо
 +
  %<dir%>:%>% %{Р%}%{У%}%{У%} Clit ;
++%<dir%>:%>%{Р%}%{У%}%{У%} Clit ; ! written together: ажилруу, гэрлүү (read, not generated) ! Dir/LR
  
  LEXICON PrnInfl
-@@ -340,40 +369,108 @@ LEXICON NP-TOP
+ 
+@@ -340,40 +371,108 @@ LEXICON NP-TOP
  
  LEXICON Vinfl-Common
  
@@ -222,7 +225,7 @@ index 1d50b16..f65aea8 100644
  
  LEXICON Pronouns
  
-@@ -495,6 +592,13 @@ LEXICON Adv
+@@ -495,6 +594,14 @@ LEXICON Adv
  
  %<adv%>: # ;
  
@@ -231,12 +234,13 @@ index 1d50b16..f65aea8 100644
 +%<adv%>: Clit ;
 +%<adv%>%<abl%>:%>%{г%}%{А1%}%{А2%}с Clit ;   ! эндээс, хаанаас
 +%<adv%>%<dir%>:%>% %{Р%}%{У%}%{У%} Clit ;   ! энд рүү
++%<adv%>%<dir%>:%>%{Р%}%{У%}%{У%} Clit ;    ! эндрүү (read, not generated) ! Dir/LR
 +%<adv%>%<attr%>:%>%{а%}х # ;               ! эндэх "the one here"
 +
  
  LEXICON Nouns
  
-@@ -833,33 +937,35 @@ LEXICON Verbs
+@@ -833,33 +940,35 @@ LEXICON Verbs
  тэг:тэг Vinfl-IV ; ! "do such"
  ингэ:ингэ Vinfl-IV ; ! "do thus" ! FIXME: with э?
  барь:барь Vinfl-TV ; ! "grab"
@@ -279,7 +283,7 @@ index 1d50b16..f65aea8 100644
  сонго:сонго Vinfl-TV ; ! "choose"
  ойлго:ойлго Vinfl-TV ; ! "understand"
  бүтээ:бүтээ Vinfl-TV ; ! "create"  ! Use/MT
-@@ -867,8 +973,8 @@ LEXICON Verbs
+@@ -867,8 +976,8 @@ LEXICON Verbs
  мэд:мэд Vinfl-TV ; ! "know"
  хэмээ:хэмээ Vinfl-TV ; ! "say (literary)"
  суу:суу Vinfl-IV ; ! "sit"
@@ -290,7 +294,7 @@ index 1d50b16..f65aea8 100644
  бий% бол:бий% бол Vinfl-IV ; ! "come into being"
  хуур:хуур Vinfl-TV ; ! "fry"
  хорь:хорь Vinfl-TV ; ! "suppress"
-@@ -911,9 +1017,9 @@ LEXICON Verbs
+@@ -911,9 +1020,9 @@ LEXICON Verbs
  уйл:уйл Vinfl-IV ; ! "cry"
  оль:оль Vinfl-TV ; ! "gore"
  уль:уль Vinfl-IV ; ! "yawn, wail, moan"
@@ -303,7 +307,7 @@ index 1d50b16..f65aea8 100644
  сэргийлэх:сэргийл Vinfl-IV ; ! "be cautious, guard against, prevent"
  асуу:асуу Vinfl-TV ; ! "ask"
  
-@@ -965,6 +1071,12 @@ LEXICON Postadverbs
+@@ -965,6 +1074,12 @@ LEXICON Postadverbs
  
  LEXICON Adverbs
  
@@ -316,7 +320,7 @@ index 1d50b16..f65aea8 100644
  сайн:сайн Adv ; ! "well"
  их:их Adv ; ! "very"
  тун:тун Adv ; ! "very"
-@@ -1045,6 +1157,10 @@ LEXICON Particles
+@@ -1045,6 +1160,10 @@ LEXICON Particles
  
  бүү%<imp%>%<neg%>:бүү # ;   ! negative imperative particle ≈ "don't ___ !"
  шүү%<mod_ass%>:шүү # ;      ! assertive modal particle

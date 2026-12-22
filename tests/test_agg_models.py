@@ -238,6 +238,10 @@ def test_mongolian_patched_forms():
     for analysis, form in [("өг<v><tv><intens><past>", "өгчихсөн"), ("бол<v><iv><intens><ifi>", "болчихлоо"),
                            ("үз<v><tv><intens><vol>", "үзчихье"), ("тогло<v><iv><intens><past>", "тоглочихсон")]:
         assert m.generate(analysis) == [form]
+    # the directive written together with its noun is read, and built up in the standard spelling
+    for word, analysis in [("ажилруу", "ажил<n><dir>"), ("гэрлүү", "гэр<n><dir>"), ("эндрүү", "энд<adv><dir>")]:
+        assert [a for a, _ in m.analyse(word)] == [analysis]
+    assert m.analyse("ажилрүү") == [] and m.generate("ажил<n><dir>") == ["ажил руу"]
     assert "уу<qst>" in [a for a, _ in m.analyse("уу")]
     assert m.generate("бол<v><iv><aor>") == ["болно"]      # unpatched: болна
     assert m.generate("нар<n><ins>") == ["нараар"]         # hidden н: unpatched нарнаар

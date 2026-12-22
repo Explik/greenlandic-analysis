@@ -32,6 +32,8 @@ with `khk.patch` applied and the stems of `extra.lexc` added.
   *оролцо-*, *суралца-*, *марта-*, *сонсо-*, *үйлдэ-*, *эрхэмлэ-* (were *тоглно*, *ажиллх* …).
   Their lemmas change accordingly (`тогло<v><iv>…`).
 
+* **Place adverbs take case endings** (`Adv-Loc`): *энд*, *тэнд*, *хаана*, *наана*, *цаана* with the
+  ablative (*эндээс*, *хаанаас*), the directive (*энд рүү*) and the attributive ‑х (*эндэх*, *хаанах*).
 * **Instrumental of hidden‑н nouns** has no н: *нараар*, *шүдээр*, *алгаар* (were *нарнаар* …).
 * **The infinitive before a case ending** keeps its vowel after a consonant stem: *явахаас*,
   *үзэхийг*, *болохоос* (were *явхаас*, *үзхийг* …).

@@ -1,5 +1,5 @@
 diff --git a/apertium-khk.khk.lexc b/apertium-khk.khk.lexc
-index 1d50b16..24e558f 100644
+index 1d50b16..0587609 100644
 --- a/apertium-khk.khk.lexc
 +++ b/apertium-khk.khk.lexc
 @@ -105,6 +105,7 @@ Multichar_Symbols
@@ -160,7 +160,21 @@ index 1d50b16..24e558f 100644
  
  LEXICON Pronouns
  
-@@ -833,33 +903,35 @@ LEXICON Verbs
+@@ -495,6 +565,13 @@ LEXICON Adv
+ 
+ %<adv%>: # ;
+ 
++LEXICON Adv-Loc   ! a place adverb takes case endings: эндээс, энд рүү, эндэх
++
++%<adv%>: Clit ;
++%<adv%>%<abl%>:%>%{г%}%{А1%}%{А2%}с Clit ;   ! эндээс, хаанаас
++%<adv%>%<dir%>:%>% %{Р%}%{У%}%{У%} Clit ;   ! энд рүү
++%<adv%>%<attr%>:%>%{а%}х # ;               ! эндэх "the one here"
++
+ 
+ LEXICON Nouns
+ 
+@@ -833,33 +910,35 @@ LEXICON Verbs
  тэг:тэг Vinfl-IV ; ! "do such"
  ингэ:ингэ Vinfl-IV ; ! "do thus" ! FIXME: with э?
  барь:барь Vinfl-TV ; ! "grab"
@@ -203,7 +217,7 @@ index 1d50b16..24e558f 100644
  сонго:сонго Vinfl-TV ; ! "choose"
  ойлго:ойлго Vinfl-TV ; ! "understand"
  бүтээ:бүтээ Vinfl-TV ; ! "create"  ! Use/MT
-@@ -867,8 +939,8 @@ LEXICON Verbs
+@@ -867,8 +946,8 @@ LEXICON Verbs
  мэд:мэд Vinfl-TV ; ! "know"
  хэмээ:хэмээ Vinfl-TV ; ! "say (literary)"
  суу:суу Vinfl-IV ; ! "sit"
@@ -214,7 +228,7 @@ index 1d50b16..24e558f 100644
  бий% бол:бий% бол Vinfl-IV ; ! "come into being"
  хуур:хуур Vinfl-TV ; ! "fry"
  хорь:хорь Vinfl-TV ; ! "suppress"
-@@ -911,9 +983,9 @@ LEXICON Verbs
+@@ -911,9 +990,9 @@ LEXICON Verbs
  уйл:уйл Vinfl-IV ; ! "cry"
  оль:оль Vinfl-TV ; ! "gore"
  уль:уль Vinfl-IV ; ! "yawn, wail, moan"
@@ -227,7 +241,20 @@ index 1d50b16..24e558f 100644
  сэргийлэх:сэргийл Vinfl-IV ; ! "be cautious, guard against, prevent"
  асуу:асуу Vinfl-TV ; ! "ask"
  
-@@ -1045,6 +1117,10 @@ LEXICON Particles
+@@ -965,6 +1044,12 @@ LEXICON Postadverbs
+ 
+ LEXICON Adverbs
+ 
++энд:энд Adv-Loc ; ! "here"
++тэнд:тэнд Adv-Loc ; ! "there"
++хаана:хаана Adv-Loc ; ! "where"
++наана:наана Adv-Loc ; ! "on this side"
++цаана:цаана Adv-Loc ; ! "on the far side, beyond"
++
+ сайн:сайн Adv ; ! "well"
+ их:их Adv ; ! "very"
+ тун:тун Adv ; ! "very"
+@@ -1045,6 +1130,10 @@ LEXICON Particles
  
  бүү%<imp%>%<neg%>:бүү # ;   ! negative imperative particle ≈ "don't ___ !"
  шүү%<mod_ass%>:шүү # ;      ! assertive modal particle

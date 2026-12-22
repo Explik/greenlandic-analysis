@@ -173,12 +173,14 @@ MONGOLIAN = Language(
     translate_code="mn",
     head_tags=frozenset("n np adj v iv tv adv num prn det post cnjcoo m f top cog org subst attr "
                         "qst mod_ass".split()),
-    slots={"n": _khk_noun, "np": _khk_noun, "adj": _khk_noun, "v": _khk_verb},
+    slots={"n": _khk_noun, "np": _khk_noun, "adj": _khk_noun, "v": _khk_verb,
+           "adv": [slot("case", "abl dir")]},      # place adverbs: энд +ээс, энд рүү
     surface={
         "n": ["number", "case", "possessor"],
         "np": ["number", "case", "possessor"],
         "adj": ["number", "case", "possessor"],
         "v": ["coop", "neg", "form", "case"],
+        "adv": ["case"],
     },
     glosses=KHK_GLOSSES,
     vowels=frozenset("аэиоуөүыяеёюАЭИОУӨҮЫЯЕЁЮ"),

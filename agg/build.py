@@ -1,0 +1,263 @@
+"""Build a word up one ending at a time.
+
+An Apertium analysis such as ``ház<n><pl><ine><px1sg>`` is split into its
+lemma, head tags (part of speech) and ending tags. Starting from the base form
+(every slot at its default: ``ház<n><sg><nom>`` → *ház*), the word's own
+endings are switched on one at a time in written order, and each intermediate
+analysis is regenerated::
+
+    ház          (base)
+    házak        + -ak     plural
+    házaim       -k → -im  my
+    házaimban    + -ban    inessive: in
+
+A tag whose intermediate form does not generate (or adds nothing visible) is
+merged into the next step.
+"""
+from __future__ import annotations
+
+import re
+from dataclasses import dataclass, field
+from typing import Callable, Protocol
+
+from .profiles import Language, Slot
+
+_UNIT_SPLIT = re.compile(r"\+(?=[^<>+]*<)")
+_TAG = re.compile(r"<[^<>]+>")
+
+
+class Morphology(Protocol):
+    def analyse(self, word: str) -> list[tuple[str, float]]: ...
+    def generate(self, analysis: str) -> list[str]: ...
+
+
+@dataclass
+class Parsed:
+    lemma: str
+    head: list[str]            # "<n>", "<vblex>", "<iv>" …
+    tags: list[str]            # ending tags after the head, in analysis order
+    joined: list[str]          # further lexical units: "ში<post>"
+
+    @property
+    def pos(self) -> str:
+        return self.head[0].strip("<>") if self.head else ""
+
+
+@dataclass
+class Step:
+    form: str
+    analysis: str
+    tags_added: list[str] = field(default_factory=list)
+    ending: str = ""
+    gloss: str = ""
+    note: str = ""
+    kind: str = "word"             # "stem" | "word"
+    status: str = "generated"      # "generated" | "verified" | "corrected" | "unverified"
+    translation: str | None = None
+
+
+def parse(analysis: str, lang: Language) -> Parsed:
+    units = _UNIT_SPLIT.split(analysis)
+    first = units[0]
+    cut = first.find("<")
+    lemma = first if cut < 0 else first[:cut]
+    tags = _TAG.findall(first)
+    n_head = 0
+    while n_head < len(tags) and tags[n_head].strip("<>") in lang.head_tags:
+        n_head += 1
+    return Parsed(lemma, tags[:n_head], tags[n_head:], units[1:])
+
+
+def _slot_for(tag: str, slots: list[Slot]) -> Slot:
+    name = tag.strip("<>")
+    for s in slots:
+        if name in s.tags:
+            return s
+    return Slot(name, frozenset({name}))
+
+
+@dataclass
+class _Ending:
+    index: int          # position in Parsed.tags, or len(tags) + j for joined unit j
+    tag: str            # "<pl>" or "ში<post>"
+    rank: float
+
+
+def _endings(p: Parsed, lang: Language) -> tuple[list[_Ending], list[int]]:
+    """Endings to add (in written order) and the indexes of anchor tags."""
+    slots = lang.slots_for(p.pos)
+    order = lang.surface.get(p.pos, [s.name for s in slots])
+    out: list[_Ending] = []
+    anchors: list[int] = []
+    last_rank = -1.0
+    for i, t in enumerate(p.tags):
+        s = _slot_for(t, slots)
+        rank = float(order.index(s.name)) if s.name in order else last_rank + 0.5
+        last_rank = rank
+        if s.anchor:
+            anchors.append(i)
+        elif t.strip("<>") != s.default:
+            out.append(_Ending(i, t, rank))
+    out.sort(key=lambda e: e.rank)
+    n = len(p.tags)
+    out += [_Ending(n + j, u, 1e6 + j) for j, u in enumerate(p.joined)]
+    return out, anchors
+
+
+def _analysis(p: Parsed, lang: Language, active: set[int], anchors_on: bool) -> str:
+    slots = lang.slots_for(p.pos)
+    tags: list[str] = list(p.head)
+    for i, t in enumerate(p.tags):
+        s = _slot_for(t, slots)
+        name = t.strip("<>")
+        if s.anchor:
+            if anchors_on:
+                tags.append(t)
+        elif i in active or name == s.default:
+            tags.append(t)
+        elif s.default:
+            tags.append(f"<{s.default}>")
+    n = len(p.tags)
+    joined = [u for j, u in enumerate(p.joined) if n + j in active]
+    return p.lemma + "".join(tags) + "".join("+" + u for u in joined)
+
+
+def _common_prefix(a: str, b: str) -> int:
+    k = 0
+    while k < min(len(a), len(b)) and a[k].lower() == b[k].lower():
+        k += 1
+    return k
+
+
+def ending(prev: str, cur: str, strip: str = "") -> tuple[str, bool]:
+    """Written ending added from ``prev`` to ``cur``; also whether ``strip`` was dropped.
+
+    ``-ак`` when ``cur`` extends ``prev``, otherwise a replacement ``-k → -im``.
+    ``strip`` is a default ending (Georgian nominative -ი) that the new ending replaces.
+    """
+    stripped = False
+    if strip and prev.lower().endswith(strip) and not cur.lower().startswith(prev.lower()):
+        prev = prev[: -len(strip)]
+        stripped = True
+    if cur.lower().startswith(prev.lower()):
+        return "-" + cur[len(prev):], stripped
+    k = _common_prefix(prev, cur)
+    return f"-{prev[k:]} → -{cur[k:]}", stripped
+
+
+def tag_gloss(tag: str, lang: Language) -> str:
+    if not tag.startswith("<"):                       # joined unit, e.g. ში<post>
+        word = tag.split("<", 1)[0]
+        g = lang.postposition_glosses.get(word, "")
+        return f"postposition -{word}" + (f": {g}" if g else "")
+    return lang.gloss(tag) or tag.strip("<>")
+
+
+def _default_choose(forms: list[str], prev: str, added: list[str]) -> tuple[str, str]:
+    return forms[0], "generated"
+
+
+def build_up(analysis: str, lang: Language, fst: Morphology, word: str | None = None,
+             check: Callable[[str], bool] | None = None) -> list[Step]:
+    """Steps from the base form to the full word, one ending (or a few merged) at a time.
+
+    ``check`` is an optional spell checker; languages with a ``choose`` hook
+    (Hungarian) use it to pick among the generator's forms.
+    """
+    p = parse(analysis, lang)
+    if lang.choose:
+        def choose(forms, prev, added):
+            return lang.choose(forms, prev, added, check)
+    else:
+        choose = _default_choose
+    endings, anchors = _endings(p, lang)
+    steps: list[Step] = []
+
+    def pick(forms: list[str], prev: str, added: list[str], final: bool) -> tuple[str, str]:
+        form, status = choose(forms, prev, added)
+        if final and word and form.lower() != word.lower():
+            # keep the input word when it is among the forms and passes the language's check
+            same = [f for f in forms if f.lower() == word.lower()]
+            if same:
+                f2, s2 = choose(same, prev, added)
+                if f2 == same[0] and s2 in ("generated", "verified"):
+                    return f2, s2
+        return form, status
+
+    # base form: every slot at its default (a bare stem when that does not generate)
+    base_analysis = _analysis(p, lang, set(), anchors_on=False)
+    base_forms = fst.generate(base_analysis)
+    if base_forms:
+        form, status = pick(base_forms, "", [], final=not endings and not anchors)
+        steps.append(Step(form, base_analysis, status=status))
+    else:
+        stem = p.lemma + ("-" if p.pos in lang.verbal else "")
+        steps.append(Step(stem, p.lemma + "".join(p.head), kind="stem", status="lemma"))
+
+    # anchors (a finite verb ending) come in with the first word; if that does not
+    # generate on its own they join the first ending that does
+    pending: list[str] = []
+    if anchors:
+        anchor_tags = [p.tags[i] for i in anchors]
+        a = _analysis(p, lang, set(), anchors_on=True)
+        forms = fst.generate(a)
+        form, status = pick(forms, steps[-1].form, anchor_tags, final=not endings) if forms else ("", "")
+        if form and form.lower() != steps[-1].form.lower():
+            steps.append(Step(form, a, anchor_tags, status=status))
+        else:
+            pending = anchor_tags
+
+    active: set[int] = set()
+    for k, e in enumerate(endings):
+        active.add(e.index)
+        pending.append(e.tag)
+        a = _analysis(p, lang, active, anchors_on=True)
+        forms = fst.generate(a)
+        if not forms:
+            continue
+        final = k == len(endings) - 1
+        form, status = pick(forms, steps[-1].form, pending, final)
+        if form.lower() == steps[-1].form.lower():
+            if final and len(steps) > 1:      # a last tag with no visible ending
+                steps[-1].tags_added += pending
+                steps[-1].analysis = a
+                pending = []
+            continue
+        steps.append(Step(form, a, pending, status=status))
+        pending = []
+    if pending and len(steps) > 1:
+        steps[-1].tags_added += pending
+
+    # endings, glosses, notes
+    for i, s in enumerate(steps):
+        if i == 0:
+            if s.kind == "word":
+                for tag, e in lang.default_endings.items():
+                    if f"<{tag}>" in s.analysis and e and s.form.lower().endswith(e):
+                        s.note = f"stem {s.form[: -len(e)]}- + {tag} -{e}"
+            continue
+        prev = steps[i - 1]
+        strip = next((e for tag, e in lang.default_endings.items() if f"<{tag}>" in prev.analysis), "")
+        s.ending, stripped = ending(prev.form.rstrip("-"), s.form, strip)
+        s.gloss = "; ".join(tag_gloss(t, lang) for t in s.tags_added)
+        notes = []
+        if stripped:
+            notes.append(f"replaces the default ending -{strip}")
+        if lang.explain:
+            n = lang.explain(prev.form.rstrip("-"), s.form, s.tags_added, base=i == 1)
+            if n:
+                notes.append(n)
+        s.note = "; ".join(notes)
+    last = steps[-1]
+    if word and len(steps) > 1 and last.form.lower() != word.lower():
+        extra = (f"you entered {word}, which the spell checker rejects"
+                 if last.status in ("verified", "corrected")
+                 else f"you entered {word}; the generator gives {last.form} for this analysis")
+        last.note = f"{last.note}; {extra}" if last.note else extra
+    return steps
+
+
+def supported(analysis: str, lang: Language) -> bool:
+    if lang.pos_supported is None:
+        return True
+    return parse(analysis, lang).pos in lang.pos_supported

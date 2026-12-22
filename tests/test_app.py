@@ -66,7 +66,8 @@ def test_home_page_lists_every_page():
     at = AppTest.from_file("app.py", default_timeout=60).run()
     assert not at.exception
     labels = [e.proto.label.strip("*") for e in at.get("page_link")]
-    assert labels == ["Reverse lookup", "Breakdown table", "Breakdown map", "Breakdown RAG"]
+    assert labels == ["Reverse lookup", "Breakdown table", "Breakdown map", "Breakdown RAG",
+                      "Endings builder (Hungarian, Mongolian, Georgian)"]
 
 
 def test_unknown_word():

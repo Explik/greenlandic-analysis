@@ -1,0 +1,84 @@
+"""Smoke tests on the real Apertium models (skipped until scripts/download_apertium.py has run)."""
+import pytest
+from streamlit.testing.v1 import AppTest
+
+from agg.att import ApertiumMorph
+from agg.build import build_up, supported
+from agg.profiles import LANGUAGES
+from agg.speller import load_checker
+from scripts.download_apertium import models_present
+
+WORDS = {
+    "hun": ["házaimban", "bottal", "kézzel", "könyvet", "könyveimet", "olvastam"],
+    "khk": ["гэрээсээ", "номууд", "хүмүүс", "явсан"],
+    "kat": ["სახლებში", "სახლისთვის", "კაცმა", "ქალაქიდან"],
+}
+
+_cache = {}
+
+
+def morph(code):
+    if code not in _cache:
+        _cache[code] = ApertiumMorph.load(LANGUAGES[code].model_dir)
+    return _cache[code]
+
+
+@pytest.mark.parametrize("code,word", [(c, w) for c, ws in WORDS.items() for w in ws])
+def test_build_up_ends_with_the_word_and_every_step_generates(code, word):
+    if not models_present(code):
+        pytest.skip(f"apertium-{code} not downloaded")
+    m, lang = morph(code), LANGUAGES[code]
+    check = load_checker(lang.model_dir / "hu_HU") if code == "hun" else None
+    analysis = m.analyse(word)[0][0]
+    steps = build_up(analysis, lang, m, word=word, check=check)
+    assert steps[-1].form.lower() == word.lower()
+    for s in steps:
+        if s.kind == "word":
+            assert s.form in m.generate(s.analysis) or s.status == "corrected"
+    if code == "hun":
+        assert all(s.status in ("verified", "lemma") for s in steps)
+
+
+def test_georgian_steps():
+    if not models_present("kat"):
+        pytest.skip("apertium-kat not downloaded")
+    m = morph("kat")
+    a = m.analyse("სახლებში")[0][0]
+    assert [s.form for s in build_up(a, LANGUAGES["kat"], m, word="სახლებში")] == \
+        ["სახლი", "სახლები", "სახლებს", "სახლებში"]
+
+
+def test_hungarian_bad_paradigm_is_corrected():
+    if not models_present("hun"):
+        pytest.skip("apertium-hun not downloaded")
+    m, lang = morph("hun"), LANGUAGES["hun"]
+    assert set(m.generate("bot<n><sg><ins>")) == {"botkal", "bottal"}   # the Apertium data problem
+    steps = build_up("bot<n><sg><ins>", lang, m, word="bottal", check=load_checker(lang.model_dir / "hu_HU"))
+    assert steps[-1].form == "bottal"
+
+
+def test_page_runs_for_each_language(monkeypatch):
+    if not all(models_present(c) for c in WORDS):
+        pytest.skip("Apertium models not downloaded")
+    import kal.rag
+
+    def no_client():
+        raise kal.rag.RagError("no OpenAI client in tests")
+    monkeypatch.setattr(kal.rag, "get_client", no_client)   # LLM path without network
+    at = AppTest.from_file("app.py", default_timeout=120)
+    at.switch_page("pages/4_Endings_builder.py")
+    at.session_state["eb-method"] = "llm"
+    at.run()
+    assert not at.exception
+    for code in ("khk", "kat", "hun"):
+        at.selectbox(key="eb-lang").select(code)
+        at.run()
+        assert not at.exception, at.exception
+        assert any("LLM unavailable" in i.value for i in at.info)
+        assert any(m.value.startswith("- ") for m in at.markdown), "expected the learner list"
+
+
+def test_georgian_verb_shows_nouns_only_note():
+    if not models_present("kat"):
+        pytest.skip("apertium-kat not downloaded")
+    assert not supported("წერა<v><tv><pres><p3><sg>", LANGUAGES["kat"])

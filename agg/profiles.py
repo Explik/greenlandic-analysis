@@ -1,0 +1,194 @@
+"""Per-language settings for the endings builder.
+
+Each part of speech has *slots* (number, case, possessor, …) in the order the
+generator expects them. A slot's ``default`` is the value used before its
+ending has been added (``<sg>``, ``<nom>``, present 3rd person …): a word is
+built up by starting with every slot at its default and then switching the
+slots to the word's own values one at a time, in ``surface`` order (the order
+the endings appear in the written word).
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Callable
+
+from . import hun
+
+MODELS_DIR = Path(__file__).resolve().parent.parent / "models" / "apertium"
+
+
+@dataclass(frozen=True)
+class Slot:
+    name: str
+    tags: frozenset[str]
+    default: str | None = None   # value before the ending is added; None = no ending
+    anchor: bool = False         # taken from the word from the first step (finite verb ending)
+
+
+def slot(name: str, tags: str, default: str | None = None, anchor: bool = False) -> Slot:
+    return Slot(name, frozenset(tags.split()), default, anchor)
+
+
+@dataclass
+class Language:
+    code: str
+    name: str
+    translate_code: str
+    head_tags: frozenset[str]                       # POS and lexical tags (not endings)
+    slots: dict[str, list[Slot]]                    # POS -> slots in generator order
+    surface: dict[str, list[str]]                   # POS -> slot names in written order
+    glosses: dict[str, str]                         # tag -> English meaning of its ending
+    verbal: frozenset[str] = frozenset({"v", "vblex", "vbser", "vaux"})
+    pos_supported: frozenset[str] | None = None     # None = all
+    default_endings: dict[str, str] = field(default_factory=dict)  # default tag -> its written ending
+    postposition_glosses: dict[str, str] = field(default_factory=dict)
+    note: str = ""
+    explain: Callable | None = None                 # (step, prev_form) -> note
+    choose: Callable | None = None                  # language-specific form choice
+
+    @property
+    def model_dir(self) -> Path:
+        return MODELS_DIR / self.code
+
+    def slots_for(self, pos: str) -> list[Slot]:
+        return self.slots.get(pos, [])
+
+    def gloss(self, tag: str) -> str:
+        return self.glosses.get(tag.strip("<>"), "")
+
+
+# --------------------------------------------------------------------------
+# Hungarian (apertium-hun)
+# --------------------------------------------------------------------------
+
+_HUN_CASES = "nom acc dat ins cau tra ter ess1 ess2 for ine sup ade ill sub all ela del abl tem"
+_HUN_PX = "px1sg px2sg px3sg px1pl px2pl px3pl"
+
+_hun_noun = [
+    slot("number", "sg pl", "sg"),
+    slot("case", _HUN_CASES, "nom"),
+    slot("possessor", _HUN_PX),
+]
+_hun_adj = [slot("degree", "pos comp", "pos")] + _hun_noun
+_hun_verb = [
+    slot("potential", "pot"),
+    slot("tense", "pri past cond subj imp inf", "pri"),
+    slot("definite", "def"),
+    slot("person", "p1 p2 p3", "p3"),
+    slot("number", "sg pl", "sg"),
+]
+
+HUN_GLOSSES = {
+    "pl": "plural", "acc": "accusative (object)", "dat": "dative: to, for", "ins": "instrumental: with",
+    "cau": "causal: for, because of", "tra": "translative: into (becoming)", "ter": "terminative: up to",
+    "ess1": "essive: as", "ess2": "essive: as", "for": "formal: as, like", "ine": "inessive: in",
+    "sup": "superessive: on", "ade": "adessive: at, by", "ill": "illative: into", "sub": "sublative: onto",
+    "all": "allative: to (towards)", "ela": "elative: out of", "del": "delative: off, about",
+    "abl": "ablative: from (someone/somewhere)", "tem": "temporal: at (time)",
+    "px1sg": "my", "px2sg": "your (sg.)", "px3sg": "his / her / its", "px1pl": "our",
+    "px2pl": "your (pl.)", "px3pl": "their",
+    "comp": "comparative: -er", "pot": "potential: can, may (-hat/-het)",
+    "past": "past tense", "cond": "conditional: would", "subj": "subjunctive / imperative",
+    "imp": "imperative", "inf": "infinitive: to …", "def": "definite conjugation (a definite object)",
+    "p1": "1st person", "p2": "2nd person", "p3": "3rd person",
+}
+
+HUNGARIAN = Language(
+    code="hun",
+    name="Hungarian",
+    translate_code="hu",
+    head_tags=frozenset("n np adj vblex vbser vaux adv num prn det post ij cnjcoo cnjadv".split()),
+    slots={"n": _hun_noun, "np": _hun_noun, "adj": _hun_adj, "vblex": _hun_verb, "vbser": _hun_verb},
+    surface={
+        "n": ["number", "possessor", "case"],
+        "np": ["number", "possessor", "case"],
+        "adj": ["degree", "number", "possessor", "case"],
+        "vblex": ["potential", "tense", "person", "number", "definite"],
+        "vbser": ["potential", "tense", "person", "number", "definite"],
+    },
+    glosses=HUN_GLOSSES,
+    explain=hun.explain,
+    choose=hun.choose,
+    note="Forms are checked with the Hungarian Hunspell dictionary; Apertium's Hungarian "
+         "paradigms give some wrong forms (e.g. *botkal* for *bottal*).",
+)
+
+# --------------------------------------------------------------------------
+# Khalkha Mongolian (apertium-khk)
+# --------------------------------------------------------------------------
+
+_KHK_CASES = "nom acc gen dat abl ins com dir"
+_khk_noun = [
+    slot("number", "pl"),
+    slot("case", _KHK_CASES, "nom"),
+    slot("possessor", "refl px px1sg px2sg px3sg px1pl px2pl px3pl"),
+]
+_khk_verb = [
+    slot("caus", "caus"), slot("pass", "pass"), slot("coop", "coop"), slot("recip", "recip"),
+    slot("neg", "neg"),
+    slot("form", "past aor evid hab imp sug gna gna_cnd gna_imp gna_prf ger ger_imp ger_prf ifi infm",
+         anchor=True),
+    slot("case", _KHK_CASES, "nom"),
+]
+
+KHK_GLOSSES = {
+    "pl": "plural", "acc": "accusative (object)", "gen": "genitive: of", "dat": "dative-locative: to, at, in",
+    "abl": "ablative: from", "ins": "instrumental: with, by", "com": "comitative: together with",
+    "dir": "directive: towards", "refl": "reflexive possessive: one's own", "px": "possessive",
+    "caus": "causative: make / let do", "pass": "passive", "coop": "cooperative: do together",
+    "recip": "reciprocal: each other", "neg": "negation",
+    "past": "past tense", "aor": "present-future", "evid": "evidential past", "hab": "habitual",
+    "imp": "imperative", "sug": "suggestive: let's", "gna": "converb: and, -ing",
+    "gna_cnd": "conditional converb: if", "gna_imp": "imperfective converb: while", "gna_prf": "perfective converb: having done",
+    "ger": "participle", "ger_imp": "imperfective participle", "ger_prf": "perfective participle: (who) did",
+    "ifi": "infinitive", "subst": "used as a noun",
+}
+
+MONGOLIAN = Language(
+    code="khk",
+    name="Mongolian",
+    translate_code="mn",
+    head_tags=frozenset("n np adj v iv tv adv num prn det post cnjcoo m f top cog org subst attr".split()),
+    slots={"n": _khk_noun, "np": _khk_noun, "adj": _khk_noun, "v": _khk_verb},
+    surface={
+        "n": ["number", "case", "possessor"],
+        "np": ["number", "case", "possessor"],
+        "adj": ["number", "case", "possessor"],
+        "v": ["caus", "pass", "coop", "recip", "neg", "form", "case"],
+    },
+    glosses=KHK_GLOSSES,
+    note="Apertium's Mongolian dictionary is small: many words, and most verbs, are not found.",
+)
+
+# --------------------------------------------------------------------------
+# Georgian nouns (apertium-kat)
+# --------------------------------------------------------------------------
+
+_KAT_CASES = "nom erg dat gen ins advl voc"
+_kat_noun = [slot("number", "pl"), slot("case", _KAT_CASES, "nom")]
+
+KAT_GLOSSES = {
+    "pl": "plural", "erg": "ergative (subject of a past action)", "dat": "dative: to (also object)",
+    "gen": "genitive: of", "ins": "instrumental: with, by", "advl": "adverbial: as, -ly", "voc": "vocative: O …",
+}
+
+GEORGIAN = Language(
+    code="kat",
+    name="Georgian",
+    translate_code="ka",
+    head_tags=frozenset("n np adj m f mf ant cog top al subst".split()),
+    slots={"n": _kat_noun, "np": _kat_noun, "adj": _kat_noun},
+    surface={"n": ["number", "case"], "np": ["number", "case"], "adj": ["number", "case"]},
+    glosses=KAT_GLOSSES,
+    pos_supported=frozenset({"n", "np", "adj"}),
+    default_endings={"nom": "ი"},
+    postposition_glosses={
+        "ში": "in, into", "ზე": "on, about", "თან": "at, with (someone)", "დან": "from",
+        "კენ": "towards", "თვის": "for", "ით": "with, by", "ვით": "like", "მდე": "up to, until",
+        "გან": "from, of", "ებრ": "like",
+    },
+    note="Georgian is nouns only: the Apertium dictionary has almost no verbs.",
+)
+
+LANGUAGES: dict[str, Language] = {lang.code: lang for lang in (HUNGARIAN, MONGOLIAN, GEORGIAN)}

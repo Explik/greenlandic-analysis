@@ -58,6 +58,14 @@ PAGES = [
         "add contrasting forms. Every Greenlandic form shown comes from the generator, never from "
         "the model. Needs an OpenAI API key; the result can be downloaded as Markdown.",
     ),
+    (
+        "pages/4_Endings_builder.py", "Endings builder (Hungarian, Mongolian, Georgian)", "🧱",
+        "Splits a Hungarian, Mongolian or Georgian word into its chain of endings and builds it up "
+        "again one ending at a time (*ház* → *házak* → *házaim* → *házaimban*), using Apertium "
+        "transducers. Every step is translated into English (Google Translate, an OpenAI model, or "
+        "both), and Hungarian sound changes are explained (*bot* + *-val* → *bottal*). Hungarian forms "
+        "are checked with a spell checker. Georgian covers nouns only.",
+    ),
 ]
 
 for path, label, icon, description in PAGES:

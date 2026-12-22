@@ -35,6 +35,24 @@ The home page (`app.py`) describes each page and links to it. The pages are list
 
    Below the breakdown are the candidates sent to the model, with the ones it chose marked, and its raw JSON response. The breakdown can be downloaded as Markdown.
 
+7. **Endings builder** (separate page, `pages/4_Endings_builder.py`). Splits a **Hungarian**, **Mongolian** (Khalkha) or **Georgian** word into its chain of endings and builds it up one ending at a time, using [Apertium](https://apertium.org) transducers. Every intermediate form is regenerated, and every step gets an English translation:
+
+   | Form | Translation | Ending | Meaning of the ending | Note |
+   | --- | --- | --- | --- | --- |
+   | ház | house | | | |
+   | házak | houses | -ak | plural | |
+   | házaim | my houses | -k → -im | my | |
+   | házaimban | in my houses | -ban | inessive: in | -ban/-ben: back vowels → -ban |
+
+   An Apertium analysis lists grammatical features, not morphemes in order (`ház<n><pl><ine><px1sg>`). So each part of speech has slots (number, case, possessor, tense, person …) with a default value (`<sg>`, `<nom>`, present 3rd person). The word starts from its base form and switches its slots to their own values in written order (number, then possessor, then case). An ending whose intermediate form does not generate is merged into the next step.
+
+   * **Translation:** *Auto* asks Google Translate first, then an OpenAI model for the steps Google left empty or copied unchanged. *Google* or *LLM* can also be chosen on their own. The LLM is given each step's form, analysis and ending, so its glosses stay consistent. The English column can be edited.
+   * **Hungarian** sound changes are explained, for example *bot* + *-val* → *bottal* ("v assimilates to the final t"), *kéz* → *kézzel*, *toll* → *tollal*, *alma* → *almával* (final a lengthens), and vowel harmony (*-ban/-ben*). Apertium's Hungarian paradigms produce some wrong forms (*botkal* next to *bottal*), so every Hungarian form is checked with the LibreOffice Hunspell dictionary. A form the generator got wrong is replaced by the rule-built form when the dictionary accepts it (marked *corrected*). A form nothing confirms is marked *unverified*.
+   * **Georgian** covers nouns only: the Apertium dictionary has almost no verbs. Postpositions count as endings (*სახლი* → *სახლები* → *სახლებს* → *სახლებში*).
+   * **Mongolian**: Apertium's dictionary is small, so many words (and most verbs) are not found.
+
+   The table and a learner list (`- ház = house`) can be downloaded as CSV or Markdown.
+
 ## Setup
 
 ```bash
@@ -44,6 +62,8 @@ streamlit run app.py
 ```
 
 `scripts/download_models.py` downloads the latest nightly `analyser-kal` release (~17 MB) from GitHub. It extracts `analyser-gt-desc.hfstol` and `generator-gt-norm.hfstol` into `models/`. To refresh them, pass `--force`.
+
+`scripts/download_apertium.py` downloads the Endings builder models (the page also does this on first use): the nightly `apertium-hun`, `apertium-khk` and `apertium-kat` packages from the [Apertium apt repository](https://apertium.projectjj.com/apt/nightly/), unpacked in pure Python into `models/apertium/<code>/`. Hungarian ships only lttoolbox binaries, which `agg/lttoolbox.py` converts to AT&T text, so no Apertium tools are needed. For Hungarian it also downloads the LibreOffice Hunspell dictionary (MPL 2.0 / LGPL 3+). Pass language codes to fetch only some, and `--force` to refresh.
 
 The transducers are read with [pyhfst](https://pypi.org/project/pyhfst/), a pure-Python HFST optimized-lookup reader. No native HFST install is needed, so the app also runs on Windows.
 
@@ -64,7 +84,7 @@ GOOGLE_CLOUD_PROJECT=your-gcp-project-id
 
 If no credentials are available, the "New information" column falls back to grammatical descriptions.
 
-### OpenAI (required for the Breakdown RAG page)
+### OpenAI (required for the Breakdown RAG page; optional for the Endings builder)
 
 Put your API key in `.env`. You can also set the default model there; without it the page uses `gpt-4.1-mini`, and the model can be changed in the page's sidebar:
 
@@ -93,6 +113,16 @@ You can link straight to a word: `http://localhost:8501/Reverse_lookup?lookup=il
 | `kal/ui.py` | Cached loaders shared by all pages |
 | `kal/tags.py` | Tag inventory and English glosses; `parse()` / `assemble()` convert between analysis strings and structured slots |
 | `scripts/download_models.py` | Downloads the giella-kal models |
+| `pages/4_Endings_builder.py` | The endings builder page (Hungarian, Mongolian, Georgian) |
+| `agg/att.py` | Pure-Python AT&T transducer lookup; `ApertiumMorph` with `analyse()` / `generate()` |
+| `agg/lttoolbox.py` | Converts lttoolbox `.bin` transducers to AT&T text |
+| `agg/profiles.py` | Per-language slots, defaults, written order and ending glosses |
+| `agg/build.py` | Builds a word up one ending at a time |
+| `agg/hun.py` | Hungarian assimilation / harmony notes and form choice |
+| `agg/speller.py` | Hunspell checking via spylls |
+| `agg/translate.py` | Translation of every step (Google, OpenAI, or both) |
+| `agg/ui.py` | Cached loaders for the endings builder page |
+| `scripts/download_apertium.py` | Downloads the Apertium models and the Hungarian Hunspell dictionary |
 | `tests/` | Round-trip tests (analyse → parse → assemble → generate) and headless UI tests |
 
 Run the tests with `python -m pytest tests`.

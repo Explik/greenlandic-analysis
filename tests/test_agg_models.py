@@ -205,6 +205,12 @@ def test_mongolian_patched_forms():
                            # the likelihood -лгүй takes the place of the infinitive's -х (байх → байлгүй)
                            ("байлгүй", "/бай +лгүй/ → байлгүй"), ("явалгүй", "/яв +алгүй/ → явалгүй"),
                            ("идэлгүй", "/ид +элгүй/ → идэлгүй"), ("байцгаалгүй", "/бай +цгаа +лгүй/ → байцгаалгүй"),
+                           # the intensive -чих- is a stem before the ending, like the cooperative; its и
+                           # is transparent to harmony (бос → босчихов, ид → идчихэв)
+                           ("босчихов", "/бос +чих +ов/ → босчихов"), ("идчихэв", "/ид +чих +эв/ → идчихэв"),
+                           ("явчихсан", "/яв +чих +сан/ → явчихсан"), ("байчихна", "/бай +чих +на/ → байчихна"),
+                           ("явчихъя", "/яв +чих +ъя/ → явчихъя"), ("явчихаагүй", "/яв +чих +аагүй/ → явчихаагүй"),
+                           ("мэдчихэхгүй", "/мэд +чих +эх +гүй/ → мэдчихэхгүй"),
                            ("байцгаахгүй", "/бай +цгаа +х +гүй/ → байцгаахгүй"),
                            ("байцгаагаагүй", "/бай +цгаа +гаагүй/ → байцгаагаагүй"),
                            ("явна", "/яв +на/ → явна"), ("ярина", "/ярь -ина/ → ярина")]:
@@ -226,6 +232,12 @@ def test_mongolian_patched_forms():
     assert [s.form for s in steps] == ["ав-", "авав"] and "definite past" in steps[1].gloss
     steps = build_up(m.analyse("байлгүй")[0][0], lang, m, word="байлгүй")
     assert [s.form for s in steps] == ["бай-", "байлгүй"] and "likely to" in steps[1].gloss and "without" in steps[1].gloss
+    steps = build_up(m.analyse("босчихов")[0][0], lang, m, word="босчихов")
+    assert [s.form for s in steps] == ["бос-", "босчих-", "босчихов"]
+    assert "intensive" in steps[1].gloss and "definite past" in steps[2].gloss
+    for analysis, form in [("өг<v><tv><intens><past>", "өгчихсөн"), ("бол<v><iv><intens><ifi>", "болчихлоо"),
+                           ("үз<v><tv><intens><vol>", "үзчихье"), ("тогло<v><iv><intens><past>", "тоглочихсон")]:
+        assert m.generate(analysis) == [form]
     assert "уу<qst>" in [a for a, _ in m.analyse("уу")]
     assert m.generate("бол<v><iv><aor>") == ["болно"]      # unpatched: болна
     assert m.generate("нар<n><ins>") == ["нараар"]         # hidden н: unpatched нарнаар

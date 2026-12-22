@@ -4,16 +4,20 @@ from __future__ import annotations
 import re
 
 COOP = "<coop>"
+INTENS = "<intens>"
 _COOP_SUFFIX = re.compile(r"цг[аэоө]{2}")
+# Suffixes that make a verb stem of a verb stem, shown as a stem of their own before the ending
+_STEM_SUFFIXES = {COOP: _COOP_SUFFIX, INTENS: re.compile(r"чих")}
 
 
-def coop_stem(lemma: str, form: str) -> str | None:
-    """The cooperative stem inside ``form``: бай, байцгаана → байцгаа."""
+def coop_stem(lemma: str, form: str, suffix: re.Pattern = _COOP_SUFFIX) -> str | None:
+    """The cooperative (or intensive) stem inside ``form``: бай, байцгаана → байцгаа;
+    бос, босчихов → босчих."""
     if form.lower().startswith(lemma.lower()):
-        m = _COOP_SUFFIX.match(form, len(lemma))
+        m = suffix.match(form, len(lemma))
         if m:
             return form[: m.end()]
-    m = re.match(r".*?" + _COOP_SUFFIX.pattern, form)   # a stem that changed before the suffix
+    m = re.match(r".*?" + suffix.pattern, form)   # a stem that changed before the suffix
     return m.group(0) if m else None
 
 
@@ -150,25 +154,26 @@ def _negative_on_infinitive(steps: list) -> list:
 
 
 def _coop_first(steps: list) -> list:
-    """Verbs: the cooperative -цгаа- comes before the tense ending.
+    """Verbs: the cooperative -цгаа- and the intensive -чих- come before the tense ending.
 
     The finite ending is an anchor, so it is added first (бай- → байна → байцгаана), which
     would read /бай +на ±цгаана/. The cooperative stem is shown instead:
-    бай- → байцгаа- (+цгаа) → байцгаана (+на).
+    бай- → байцгаа- (+цгаа) → байцгаана (+на); likewise бос- → босчих- (+чих) → босчихов (+ов).
     """
     from .build import Step   # build imports profiles, which imports this module
 
-    i = next((k for k, s in enumerate(steps) if COOP in s.tags_added), None)
+    i, tag = next(((k, t) for k, s in enumerate(steps) for t in _STEM_SUFFIXES if t in s.tags_added),
+                  (None, None))
     if not i:
         return steps
     step = steps[i]
     lemma = step.analysis.split("<", 1)[0]
-    stem = coop_stem(lemma, step.form)
+    stem = coop_stem(lemma, step.form, _STEM_SUFFIXES[tag])
     if not stem or stem.lower() == step.form.lower():
         return steps
     head = "".join(re.findall(r"<(?:v|iv|tv)>", step.analysis))
-    coop = Step(stem + "-", lemma + head + COOP, [COOP], kind="stem", status="lemma")
-    rest = [t for t in step.tags_added if t != COOP]
+    coop = Step(stem + "-", lemma + head + tag, [tag], kind="stem", status="lemma")
+    rest = [t for t in step.tags_added if t != tag]
     prev = steps[i - 1]
     if prev.kind == "word" and i > 1:     # the anchor's own form (байна): built on the new stem instead
         rest = prev.tags_added + rest

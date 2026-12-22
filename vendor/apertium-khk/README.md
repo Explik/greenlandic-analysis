@@ -18,6 +18,10 @@ with `khk.patch` applied and the stems of `extra.lexc` added.
 
 * **Cooperative ‑цгаа‑** (`<coop>`, "do together"): *байцгаана*, *явцгаасан*, *үзцгээнэ*, *орцгооно*.
   Upstream declares the tag but nothing uses it.
+* **Intensive ‑чих‑** (`<intens>`, "do completely, go ahead and do"), missing upstream: *босчихов*,
+  *явчихсан*, *идчихэв*, *өгчихсөн*, *байчихна*, *явчихъя*. Its и is written `%{И%}` and is
+  transparent to vowel harmony, so the endings after it follow the stem (*босчихсон*, not
+  *босчихсан*).
 * **Voluntative ‑я/‑е/‑ё** (`<vol>`, "let's"): *явъя*, *үзье*, *байя*, *хийе*, *тоглоё*, *байцгаая*.
 * **Question particles**: *уу/үү/вэ/бэ* as words of their own (`уу<qst>`), and the present-future
   ‑на/‑нэ/‑но/‑нө may take them as a clitic, so *байна уу* analyses as `бай<v><iv><aor>+уу<qst>`.

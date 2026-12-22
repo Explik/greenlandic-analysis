@@ -204,6 +204,13 @@ def test_mongolian_patched_forms():
                            ("явна", "/яв +на/ → явна"), ("ярина", "/ярь -ина/ → ярина")]:
         steps = build_up(m.analyse(word)[0][0], lang, m, word=word)
         assert lang.summary(steps) == expected
+    # the imperfective verbal noun -аа (linking г after a long vowel), read as such though ирээ and
+    # гараа are also nouns with the reflexive ("one's blade", "one's hand")
+    for word, expected in [("ирээ", "/ир +ээ/ → ирээ"), ("гараа", "/гар +аа/ → гараа"),
+                           ("байгаа", "/бай +гаа/ → байгаа"), ("яваагаас", "/яв +аа +гаас/ → яваагаас")]:
+        analysis = next(a for a, _ in m.analyse(word) if "<ger_impf>" in a)
+        assert lang.summary(build_up(analysis, lang, m, word=word)) == expected
+    assert [a for a, _ in m.analyse("ирээд")] == ["ир<v><iv><gna_prf>"]   # no dative of ирээ
     steps = build_up(m.analyse("чинийх")[0][0], lang, m, word="чинийх")
     assert [s.form for s in steps] == ["чи", "чиний", "чинийх"]
     steps = build_up(m.analyse("нэрлэдэг")[0][0], lang, m, word="нэрлэдэг")

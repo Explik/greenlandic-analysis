@@ -38,6 +38,10 @@ with `khk.patch` applied and the stems of `extra.lexc` added.
   the reflexive *хүүхдүүдтэйгээ*. Its vowel `{О}` follows the stem like {А} except that ө takes ‑тэй
   (*өдөртэй*), и is transparent (*машинтай*, *бичигтэй*), a fleeting vowel stays before it (*хүүхэдтэй*,
   *ажилтай*) and a hidden н does not appear (*нартай*).
+* **Imperfective verbal noun ‑аа/‑ээ/‑оо/‑өө** (`<ger_impf>`, "(who) is doing"), missing upstream: *яваа*,
+  *ирээ*, *гараа*, with the linking г after a long vowel (*байгаа*, *суугаа*). It takes the nominative,
+  accusative, genitive, ablative, instrumental and comitative and the reflexive (*яваагаас*, *байгааг*,
+  *яваагаа*), but not the dative, whose ‑аад would be the perfective converb.
 * **Instrumental of hidden‑н nouns** has no н: *нараар*, *шүдээр*, *алгаар* (were *нарнаар* …).
 * **The infinitive before a case ending** keeps its vowel after a consonant stem: *явахаас*,
   *үзэхийг*, *болохоос* (were *явхаас*, *үзхийг* …).

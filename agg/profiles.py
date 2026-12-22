@@ -166,6 +166,8 @@ KHK_GLOSSES = {
     "ger": "participle", "ger_imp": "habitual participle: (who) usually does", "ger_prf": "perfective participle: (who) did",
     "ger_impf": "imperfective verbal noun: (who) is doing",
     "lik": "-лгүй: likely to (be, do); without (being, doing)",
+    "der_lt": "-лт: noun-forming suffix: makes a noun of the verb (ханга- provide → хангалт provision)",
+    "priv": "-гүй: without, lacking (дур liking → дургүй unwilling)",
     "ifi": "witnessed past", "subst": "used as a noun",
     "pers": "personal pronoun", "p1": "1st person", "p2": "2nd person", "p3": "3rd person",
     "sg": "singular", "frm": "formal",

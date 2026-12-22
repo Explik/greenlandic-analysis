@@ -72,14 +72,84 @@ DER_LA = "<der_la>"   # not an Apertium tag: the verb-forming -лА of a stem su
 _LA = re.compile(r"(?<=[^аэоөуүиыяеёю])л[аэоө]$")
 
 
+DER_LT = "<der_lt>"   # not an Apertium tag: the noun-forming -лт of a noun such as хангалт
+PRIV = "<priv>"       # not an Apertium tag: -гүй "without" of an adjective such as хангалтгүй
+_VOWELS = "аэоөуүиыяеёю"
+
+
+def _reading(fst, root: str, tags: tuple[str, ...]) -> str | None:
+    """The analyser's reading of ``root`` as itself, the first of ``tags`` (in order) it ends in."""
+    readings = [a for a, _ in fst.analyse(root) if a.split("<", 1)[0] == root]
+    return next((a for tag in tags for a in readings if a.endswith(tag)), None)
+
+
+def _verb_of_lt(fst, noun: str):
+    """The verb stem of a noun in -лт: хангалт → ханга-, шидэлт → шид- (the linking vowel goes
+    with the suffix: /шид +элт/). Returns (stem, analysis) or None."""
+    if not noun.endswith("лт"):
+        return None
+    roots = [noun[:-2]]
+    if len(noun) > 4 and noun[-3] in _VOWELS and noun[-4] not in _VOWELS:
+        roots.append(noun[:-3])
+    for root in roots:
+        if len(root) < 2:
+            continue
+        reading = _reading(fst, root, ("<imp><infm>",))
+        if reading and "<v>" in reading:
+            head = "".join(re.findall(r"<(?:v|iv|tv)>", reading))
+            return root, root + head
+    return None
+
+
+def _suffix_derivations(steps: list, fst) -> list:
+    """Nouns in -лт and adjectives in -гүй start from their root:
+    ханга- → хангалт (+лт) → хангалтгүй (+гүй); ашигла- → ашиглалт; дур → дургүй.
+
+    The dictionary lists such words whole (хангалтгүй<adj>). The root goes in front when the
+    analyser reads it: a noun, adjective or adverb before -гүй, a verb before -лт. A root in -лт
+    that the dictionary lacks (хангалт) is put in as a step of its own, marked unverified, when its
+    verb is known. Nouns such as бүсгүй "girl" are not touched: only adjectives and adverbs.
+    """
+    from .build import Step
+
+    first = steps[0] if steps else None
+    if first is None or first.kind != "word":
+        return steps
+    form, head = first.form, first.analysis
+    if head.startswith(form) and re.match(r"<(adj|adv)>", head[len(form):]) and form.endswith("гүй") \
+            and len(form) > 4:
+        root = form[:-3]
+        reading = _reading(fst, root, ("<n><nom>", "<adj>", "<adv>"))
+        if reading:
+            before = [Step(root, reading, [], status="lemma")]
+        elif (verb := _verb_of_lt(fst, root)) is not None:
+            before = [Step(verb[0] + "-", verb[1], [], kind="stem", status="lemma"),
+                      Step(root, root + "<n><nom>", [DER_LT], status="unverified",
+                           note=f"{root} is not in the dictionary; built from {verb[0]}- with -лт")]
+        else:
+            return steps
+        return before + [Step(form, first.analysis, [PRIV] + first.tags_added, status=first.status,
+                              note=first.note)] + steps[1:]
+    if head.startswith(form) and head[len(form):].startswith("<n>") and form.endswith("лт"):
+        verb = _verb_of_lt(fst, form)
+        if verb is not None:
+            return [Step(verb[0] + "-", verb[1], [], kind="stem", status="lemma"),
+                    Step(form, first.analysis, [DER_LT] + first.tags_added, status=first.status,
+                         note=first.note)] + steps[1:]
+    return steps
+
+
 def derive(steps: list, fst) -> list:
     """A verb made from a noun or adjective with -лА starts from that word: нэр → нэрлэ- → нэрлэдэг.
 
     Apertium lists such verbs as stems of their own (нэрлэ<v><tv>), so the root, the stem without
     -лА, is put in front when the analyser reads it as a noun or an adjective (нэр, хэрэг, ажил).
+    Before that, nouns in -лт and adjectives in -гүй get their root (see _suffix_derivations), so
+    ашиглалт builds up as ашиг → ашигла- → ашиглалт.
     """
     from .build import Step
 
+    steps = _suffix_derivations(steps, fst)
     first = steps[0] if steps else None
     if first is None or first.kind != "stem" or "<v>" not in first.analysis:
         return steps

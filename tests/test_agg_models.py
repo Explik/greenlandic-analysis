@@ -238,6 +238,15 @@ def test_mongolian_patched_forms():
     for analysis, form in [("өг<v><tv><intens><past>", "өгчихсөн"), ("бол<v><iv><intens><ifi>", "болчихлоо"),
                            ("үз<v><tv><intens><vol>", "үзчихье"), ("тогло<v><iv><intens><past>", "тоглочихсон")]:
         assert m.generate(analysis) == [form]
+    # nouns in -лт and adjectives in -гүй start from their root; хангалт is not in the dictionary
+    for word, expected in [("хангалтгүй", "/ханга +лт +гүй/ → хангалтгүй"), ("дургүй", "/дур +гүй/ → дургүй"),
+                           ("амжилтгүй", "/амжилт +гүй/ → амжилтгүй"), ("шалгалт", "/шалга +лт/ → шалгалт"),
+                           ("авалт", "/ав +алт/ → авалт"), ("ашиглалт", "/ашиг +ла +лт/ → ашиглалт"),
+                           ("бүсгүй", "/бүсгүй/ → бүсгүй")]:     # "girl", a noun: not "beltless"
+        assert lang.summary(build_up(m.analyse(word)[0][0], lang, m, word=word)) == expected
+    steps = build_up(m.analyse("хангалтгүй")[0][0], lang, m, word="хангалтгүй")
+    assert [s.form for s in steps] == ["ханга-", "хангалт", "хангалтгүй"] and steps[1].status == "unverified"
+    assert "noun-forming" in steps[1].gloss and "without" in steps[2].gloss
     # the directive written together with its noun is read, and built up in the standard spelling
     for word, analysis in [("ажилруу", "ажил<n><dir>"), ("гэрлүү", "гэр<n><dir>"), ("эндрүү", "энд<adv><dir>")]:
         assert [a for a, _ in m.analyse(word)] == [analysis]

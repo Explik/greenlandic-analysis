@@ -10,7 +10,7 @@ from scripts.download_apertium import models_present
 
 WORDS = {
     "hun": ["házaimban", "bottal", "kézzel", "könyvet", "könyveimet", "olvastam", "kezek", "lovat"],
-    "khk": ["гэрээсээ", "номууд", "хүмүүс", "явсан"],
+    "khk": ["гэрээсээ", "номууд", "хүмүүс", "явсан", "байцгаана", "байцгаана уу", "явъя", "тоглоно"],
     "kat": ["სახლებში", "სახლისთვის", "კაცმა", "ქალაქიდან"],
 }
 
@@ -101,3 +101,35 @@ def test_hungarian_stem_changes_in_notation():
                            ("olvasnék", "/olvas +nék/ → olvasnék")]:
         steps = build_up(m.analyse(word)[0][0], lang, m, word=word, check=check)
         assert notation(steps) == expected
+
+
+def test_mongolian_patched_forms():
+    """The patched apertium-khk (vendor/apertium-khk): cooperative, voluntative, harmony, particles."""
+    if not models_present("khk"):
+        pytest.skip("apertium-khk not installed")
+    from agg.build import notation
+    m, lang = morph("khk"), LANGUAGES["khk"]
+    for word, expected in [("байцгаана", "/бай +цгаа +на/ → байцгаана"),
+                           ("орцгооно", "/ор +цгоо +но/ → орцгооно"),
+                           ("ирцгээгээрэй", "/ир +цгээ +гээрэй/ → ирцгээгээрэй"),
+                           ("байцгаана уу", "/бай +цгаа +на + уу/ → байцгаана уу"),
+                           ("гэнэ үү", "/гэ +нэ + үү/ → гэнэ үү"),
+                           ("үзье", "/үз +ье/ → үзье"), ("тоглоё", "/тогло +ё/ → тоглоё"),
+                           ("өгнө", "/өг +нө/ → өгнө"), ("суугаарай", "/суу +гаарай/ → суугаарай")]:
+        steps = build_up(m.analyse(word)[0][0], lang, m, word=word)
+        assert notation(steps) == expected
+    assert "уу<qst>" in [a for a, _ in m.analyse("уу")]
+    assert m.generate("бол<v><iv><aor>") == ["болно"]      # unpatched: болна
+
+
+def test_vendored_mongolian_replaces_an_older_copy(tmp_path):
+    from scripts.download_apertium import VENDORED, download_models
+    old = tmp_path / "khk"
+    old.mkdir()
+    for name in ("analyser.att.gz", "generator.att.gz"):
+        (old / name).write_bytes(b"old")
+    (old / "VERSION").write_text("apertium-khk 0.1.0 nightly\n")
+    assert not models_present("khk", tmp_path)
+    download_models(["khk"], tmp_path, log=lambda *_: None)
+    assert models_present("khk", tmp_path)
+    assert (old / "analyser.att.gz").read_bytes() == (VENDORED["khk"] / "analyser.att.gz").read_bytes()

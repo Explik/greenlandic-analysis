@@ -179,8 +179,10 @@ def notation(steps: list[Step]) -> str:
 
 
 def tag_gloss(tag: str, lang: Language) -> str:
-    if not tag.startswith("<"):                       # joined unit, e.g. ში<post>
+    if not tag.startswith("<"):                       # joined unit, e.g. ში<post>, уу<qst>
         word = tag.split("<", 1)[0]
+        if "<qst>" in tag:
+            return f"question particle {word}"
         g = lang.postposition_glosses.get(word, "")
         return f"postposition -{word}" + (f": {g}" if g else "")
     return lang.gloss(tag) or tag.strip("<>")

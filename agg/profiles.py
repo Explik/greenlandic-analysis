@@ -13,7 +13,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Callable
 
-from . import hun
+from . import hun, khk
 
 MODELS_DIR = Path(__file__).resolve().parent.parent / "models" / "apertium"
 
@@ -134,11 +134,13 @@ _khk_noun = [
     slot("case", _KHK_CASES, "nom"),
     slot("possessor", "refl px px1sg px2sg px3sg px1pl px2pl px3pl"),
 ]
+# The patched apertium-khk in vendor/apertium-khk has the cooperative (-цгаа-) as its only
+# voice suffix: causative, passive and reciprocal are not in the transducer.
 _khk_verb = [
-    slot("caus", "caus"), slot("pass", "pass"), slot("coop", "coop"), slot("recip", "recip"),
+    slot("coop", "coop"),
     slot("neg", "neg"),
-    slot("form", "past aor evid hab imp sug gna gna_cnd gna_imp gna_prf ger ger_imp ger_prf ifi infm",
-         anchor=True),
+    slot("form", "past aor evid hab imp sug vol gna gna_cnd gna_imp gna_prf gna_until "
+                 "ger ger_imp ger_prf ifi infm", anchor=True),
     slot("case", _KHK_CASES, "nom"),
 ]
 
@@ -146,30 +148,33 @@ KHK_GLOSSES = {
     "pl": "plural", "acc": "accusative (object)", "gen": "genitive: of", "dat": "dative-locative: to, at, in",
     "abl": "ablative: from", "ins": "instrumental: with, by", "com": "comitative: together with",
     "dir": "directive: towards", "refl": "reflexive possessive: one's own", "px": "possessive",
-    "caus": "causative: make / let do", "pass": "passive", "coop": "cooperative: do together",
-    "recip": "reciprocal: each other", "neg": "negation",
+    "coop": "cooperative: (several) together", "neg": "negation",
     "past": "past tense", "aor": "present-future", "evid": "evidential past", "hab": "habitual",
-    "imp": "imperative", "sug": "suggestive: let's", "gna": "converb: and, -ing",
-    "gna_cnd": "conditional converb: if", "gna_imp": "imperfective converb: while", "gna_prf": "perfective converb: having done",
+    "imp": "imperative", "sug": "suggestive: why don't you", "vol": "voluntative: let's",
+    "gna": "converb: and, -ing", "gna_cnd": "conditional converb: if", "gna_imp": "imperfective converb: while",
+    "gna_prf": "perfective converb: having done", "gna_until": "converb: until",
     "ger": "participle", "ger_imp": "imperfective participle", "ger_prf": "perfective participle: (who) did",
-    "ifi": "infinitive", "subst": "used as a noun",
+    "ifi": "witnessed past", "subst": "used as a noun",
 }
 
 MONGOLIAN = Language(
     code="khk",
     name="Mongolian",
     translate_code="mn",
-    head_tags=frozenset("n np adj v iv tv adv num prn det post cnjcoo m f top cog org subst attr".split()),
+    head_tags=frozenset("n np adj v iv tv adv num prn det post cnjcoo m f top cog org subst attr "
+                        "qst mod_ass".split()),
     slots={"n": _khk_noun, "np": _khk_noun, "adj": _khk_noun, "v": _khk_verb},
     surface={
         "n": ["number", "case", "possessor"],
         "np": ["number", "case", "possessor"],
         "adj": ["number", "case", "possessor"],
-        "v": ["caus", "pass", "coop", "recip", "neg", "form", "case"],
+        "v": ["coop", "neg", "form", "case"],
     },
     glosses=KHK_GLOSSES,
     vowels=frozenset("аэиоуөүыяеёюАЭИОУӨҮЫЯЕЁЮ"),
-    note="Apertium's Mongolian dictionary is small: many words, and most verbs, are not found.",
+    adjust=khk.adjust,
+    note="Apertium's Mongolian dictionary is small, so many words and verbs are not found. "
+         "Of the voice suffixes only the cooperative -цгаа- is covered.",
 )
 
 # --------------------------------------------------------------------------

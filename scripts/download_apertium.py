@@ -4,8 +4,12 @@ The Apertium nightly apt repository publishes compiled language packages as
 ``.deb`` files. They are unpacked in pure Python (ar + tar) and only the
 analyser/generator are kept, as AT&T text under ``models/apertium/<code>/``:
 
-* khk, kat ship ``<code>.automorf.att.gz`` / ``<code>.autogen.att.gz``;
+* kat ships ``<code>.automorf.att.gz`` / ``<code>.autogen.att.gz``;
 * hun ships lttoolbox binaries only, which are converted with :mod:`agg.lttoolbox`.
+
+Mongolian (khk) is not downloaded: a patched build lives in ``vendor/apertium-khk/``
+(see its README) and is copied into place. A copy whose ``VERSION`` differs, such
+as an older nightly download, is replaced.
 
 For Hungarian the LibreOffice Hunspell dictionary (MPL 2.0 / LGPL 3+) is also
 downloaded, to check generated forms.
@@ -15,6 +19,7 @@ Usage:  python scripts/download_apertium.py [hun khk kat] [--force]
 from __future__ import annotations
 
 import io
+import shutil
 import sys
 import tarfile
 import tempfile
@@ -33,11 +38,25 @@ PACKAGES_URL = f"{REPO}/dists/noble/main/binary-amd64/Packages"
 HUNSPELL_URL = "https://raw.githubusercontent.com/LibreOffice/dictionaries/master/hu_HU/hu_HU.{ext}"
 CODES = ("hun", "khk", "kat")
 FILES = ("analyser.att.gz", "generator.att.gz")
+VENDORED = {"khk": Path(__file__).resolve().parent.parent / "vendor" / "apertium-khk"}
 
 
 def models_present(code: str, models_dir: Path = MODELS_DIR) -> bool:
     d = models_dir / code
-    return all((d / f).is_file() for f in FILES)
+    if not all((d / f).is_file() for f in FILES):
+        return False
+    if code in VENDORED:      # an older (e.g. unpatched nightly) copy counts as missing
+        version = d / "VERSION"
+        return version.is_file() and version.read_bytes() == (VENDORED[code] / "VERSION").read_bytes()
+    return True
+
+
+def install_vendored(code: str, models_dir: Path = MODELS_DIR, log=print) -> None:
+    src, dest = VENDORED[code], models_dir / code
+    dest.mkdir(parents=True, exist_ok=True)
+    for name in (*FILES, "VERSION"):
+        shutil.copyfile(src / name, dest / name)
+    log(f"Installed the patched apertium-{code} from {src} into {dest}")
 
 
 def package_info(code: str, index: str) -> dict[str, str]:
@@ -116,8 +135,11 @@ def download_hunspell(dest: Path, log=print) -> None:
 
 def download_models(codes=CODES, models_dir: Path = MODELS_DIR, force: bool = False, log=print) -> None:
     todo = [c for c in codes if force or not models_present(c, models_dir)]
+    for code in [c for c in todo if c in VENDORED]:
+        install_vendored(code, models_dir, log)
+    todo = [c for c in todo if c not in VENDORED]
     if not todo:
-        log(f"Apertium models already present in {models_dir}")
+        log(f"Apertium models present in {models_dir}")
         return
     log("Reading the Apertium nightly package index ...")
     resp = requests.get(PACKAGES_URL, timeout=60)

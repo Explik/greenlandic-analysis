@@ -1,5 +1,5 @@
 """Build-up of words one ending at a time, with a fake generator."""
-from agg.build import build_up, ending, parse, supported
+from agg.build import build_up, ending, notation, parse, supported
 from agg.profiles import GEORGIAN, HUNGARIAN, MONGOLIAN
 
 
@@ -71,15 +71,41 @@ def test_invisible_last_tag_is_merged_into_the_last_step():
 
 
 def test_stem_and_anchor_for_verbs():
-    # the bare verb does not generate: a stem row, then the finite ending, then derivations
+    # the bare verb does not generate: a stem row, then the finite ending, then the case
     gen = FakeMorph({
-        "яв<v><iv><past>": ["явсан"],
-        "яв<v><iv><caus><past>": ["явуулсан"],
+        "яв<v><iv><ger_prf><nom>": ["явсан"],
+        "яв<v><iv><ger_prf><abl>": ["явснаас"],
     })
-    steps = build_up("яв<v><iv><caus><past>", MONGOLIAN, gen)
-    assert forms(steps) == ["яв-", "явсан", "явуулсан"]
+    steps = build_up("яв<v><iv><ger_prf><abl>", MONGOLIAN, gen)
+    assert forms(steps) == ["яв-", "явсан", "явснаас"]
     assert steps[0].kind == "stem"
-    assert steps[1].tags_added == ["<past>"] and steps[2].tags_added == ["<caus>"]
+    assert steps[1].tags_added == ["<ger_prf>"] and steps[2].tags_added == ["<abl>"]
+
+
+def test_mongolian_cooperative_comes_before_the_tense_ending():
+    # the anchor brings the tense in first (байна); the cooperative stem is shown before it instead
+    gen = FakeMorph({
+        "бай<v><iv><aor>": ["байна"],
+        "бай<v><iv><coop><aor>": ["байцгаана"],
+        "бай<v><iv><coop><aor>+уу<qst>": ["байцгаана уу"],
+    })
+    steps = build_up("бай<v><iv><coop><aor>+уу<qst>", MONGOLIAN, gen, word="байцгаана уу")
+    assert forms(steps) == ["бай-", "байцгаа-", "байцгаана", "байцгаана уу"]
+    assert steps[1].kind == "stem" and steps[1].tags_added == ["<coop>"]
+    assert steps[2].tags_added == ["<aor>"]
+    assert notation(steps) == "/бай +цгаа +на + уу/ → байцгаана уу"
+    assert steps[3].gloss == "question particle уу"
+
+
+def test_mongolian_cooperative_with_a_case_ending():
+    gen = FakeMorph({
+        "яв<v><iv><ger><nom>": ["явах"],
+        "яв<v><iv><coop><ger><nom>": ["явцгаах"],
+        "яв<v><iv><coop><ger><dat>": ["явцгаахад"],
+    })
+    steps = build_up("яв<v><iv><coop><ger><dat>", MONGOLIAN, gen)
+    assert forms(steps) == ["яв-", "явцгаа-", "явцгаах", "явцгаахад"]
+    assert [s.notation for s in steps[1:]] == ["+цгаа", "+х", "+ад"]
 
 
 def test_georgian_default_ending_and_postposition():

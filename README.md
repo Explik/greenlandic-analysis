@@ -48,7 +48,7 @@ The home page (`app.py`) describes each page and links to it. The pages are list
    * **Translation:** *Auto* asks Google Translate first, then an OpenAI model for the steps Google left empty or copied unchanged. *Google* or *LLM* can also be chosen on their own. The LLM is given each step's form, analysis and ending, so its glosses stay consistent. The English column can be edited.
    * **Hungarian** sound changes are explained, for example *bot* + *-val* → *bottal* ("v assimilates to the final t"), *kéz* → *kézzel*, *toll* → *tollal*, *alma* → *almával* (final a lengthens), and vowel harmony (*-ban/-ben*). Apertium's Hungarian paradigms produce some wrong forms (*botkal* next to *bottal*), so every Hungarian form is checked with the LibreOffice Hunspell dictionary. A form the generator got wrong is replaced by the rule-built form when the dictionary accepts it (marked *corrected*). A form nothing confirms is marked *unverified*.
    * **Georgian** covers nouns only: the Apertium dictionary has almost no verbs. Postpositions count as endings (*სახლი* → *სახლები* → *სახლებს* → *სახლებში*).
-   * **Mongolian**: Apertium's dictionary is small, so many words (and most verbs) are not found.
+   * **Mongolian** uses a patched Apertium build (`vendor/apertium-khk/`). The patch adds the cooperative -цгаа- ("together"), the voluntative -я/-е/-ё ("let's") and the question particles уу/үү/вэ/бэ, and fixes vowel harmony and several verb stems. The cooperative is shown as a stem before the tense ending, so *Сайн байцгаана уу* builds up as /бай +цгаа +на + уу/: бай- → байцгаа- → байцгаана → байцгаана уу. Apertium's dictionary is small, so many words are not found, and of the voice suffixes only the cooperative is covered.
 
    * **Ending notation.** The learner breakdown starts with the word's original endings, after the convention used for Greenlandic (`Qaqortoq+MIU`, `Qaqortoq-U{+vuq}`, `{±mi}`): **+** the ending is simply added (also when the stem changes, as in /kéz +ek/), **-** it eats the stem's last consonant (or Georgian's nominative -ი), **±** the ending itself changes (assimilation: -val/-vel, -vá/-vé, the subjunctive -j-). Hungarian *-val/-vel* and *-vá/-vé* are shown as written before assimilation, so the sound change is visible:
 
@@ -77,7 +77,7 @@ streamlit run app.py
 
 `scripts/download_models.py` downloads the latest nightly `analyser-kal` release (~17 MB) from GitHub. It extracts `analyser-gt-desc.hfstol` and `generator-gt-norm.hfstol` into `models/`. To refresh them, pass `--force`.
 
-`scripts/download_apertium.py` downloads the Endings builder models (the page also does this on first use): the nightly `apertium-hun`, `apertium-khk` and `apertium-kat` packages from the [Apertium apt repository](https://apertium.projectjj.com/apt/nightly/), unpacked in pure Python into `models/apertium/<code>/`. Hungarian ships only lttoolbox binaries, which `agg/lttoolbox.py` converts to AT&T text, so no Apertium tools are needed. For Hungarian it also downloads the LibreOffice Hunspell dictionary (MPL 2.0 / LGPL 3+). Pass language codes to fetch only some, and `--force` to refresh.
+`scripts/download_apertium.py` downloads the Endings builder models (the page also does this on first use): the nightly `apertium-hun` and `apertium-kat` packages from the [Apertium apt repository](https://apertium.projectjj.com/apt/nightly/), unpacked in pure Python into `models/apertium/<code>/`. Mongolian is not downloaded: the patched build in `vendor/apertium-khk/` (GPL-3.0, see its README) is copied into place, replacing an older copy. `bash vendor/apertium-khk/build.sh` rebuilds it from upstream and `khk.patch`, using hfst in Docker. Hungarian ships only lttoolbox binaries, which `agg/lttoolbox.py` converts to AT&T text, so no Apertium tools are needed. For Hungarian it also downloads the LibreOffice Hunspell dictionary (MPL 2.0 / LGPL 3+). Pass language codes to fetch only some, and `--force` to refresh.
 
 The transducers are read with [pyhfst](https://pypi.org/project/pyhfst/), a pure-Python HFST optimized-lookup reader. No native HFST install is needed, so the app also runs on Windows.
 
@@ -133,10 +133,12 @@ You can link straight to a word: `http://localhost:8501/Reverse_lookup?lookup=il
 | `agg/profiles.py` | Per-language slots, defaults, written order and ending glosses |
 | `agg/build.py` | Builds a word up one ending at a time |
 | `agg/hun.py` | Hungarian assimilation / harmony notes and form choice |
+| `agg/khk.py` | Mongolian: the cooperative stem before the tense ending |
 | `agg/speller.py` | Hunspell checking via spylls |
 | `agg/translate.py` | Translation of every step (Google, OpenAI, or both) |
 | `agg/ui.py` | Cached loaders for the endings builder page |
 | `scripts/download_apertium.py` | Downloads the Apertium models and the Hungarian Hunspell dictionary |
+| `vendor/apertium-khk/` | Patched Mongolian transducers, their patch and build script |
 | `tests/` | Round-trip tests (analyse → parse → assemble → generate) and headless UI tests |
 
 Run the tests with `python -m pytest tests`.

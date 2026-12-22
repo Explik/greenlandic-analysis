@@ -1,0 +1,199 @@
+diff --git a/apertium-khk.khk.lexc b/apertium-khk.khk.lexc
+index 1d50b16..478be48 100644
+--- a/apertium-khk.khk.lexc
++++ b/apertium-khk.khk.lexc
+@@ -105,6 +105,7 @@ Multichar_Symbols
+ %<imp%>       ! Imperative
+ %<opt%>       ! Optative/jussive
+ %<sug%>       ! Suggestion
++%<vol%>       ! Voluntative: "let's" (явъя, үзье, байя)
+ 
+ !! Derivation
+ %<caus%>      ! Causative
+@@ -187,6 +188,8 @@ Multichar_Symbols
+ %{ъ%}         ! blocks voicing assimilation, mostly of Д for "irregular" locatives and Ж irregular verbal adverbs
+ %{Ж%}
+ %{Р%}
++%{Ъ%}         ! voluntative: ъ after a back consonant stem, ь after a front one
++%{Я%}         ! voluntative vowel: я / е / ё
+ 
+ %>            ! Morpheme boundary
+ !%             ! Space
+@@ -340,7 +343,7 @@ LEXICON NP-TOP
+ 
+ LEXICON Vinfl-Common
+ 
+-%<aor%>:%>н%{А%} # ;
++%<aor%>:%>н%{А%} Clit ;   ! байна уу?
+ %<aor%>%<neg%>:%>%{а%}хгүй Clit ; ! can take юу/юү, but can it take вэ?
+ %<aor%>:%{а%}х Clit-Qst ;
+ 
+@@ -364,16 +367,22 @@ LEXICON Vinfl-Common
+ %<gna_until%>:%>%{Т%}%{А%}л # ;
+ 
+ %<imp%>%<infm%>: # ;
+-%<imp%>:%>%{А1%}%{А2%}р%{А%}й # ;     ! simple imperative
+-%<sug%>:%>%{А1%}%{А2%}ч # ;           ! suggestion
++%<imp%>:%>%{г%}%{А1%}%{А2%}р%{А%}й # ;     ! simple imperative
++%<sug%>:%>%{г%}%{А1%}%{А2%}ч # ;           ! suggestion
++%<vol%>:%>%{Ъ%}%{Я%} # ;                  ! voluntative: явъя, үзье, байя, хийе
+ 
+ LEXICON Vinfl-TV
+ 
+-%<v%>%<tv%>: Vinfl-Common ;
++%<v%>%<tv%>: Vinfl-Voice ;
+ 
+ LEXICON Vinfl-IV
+ 
+-%<v%>%<iv%>: Vinfl-Common ;
++%<v%>%<iv%>: Vinfl-Voice ;
++
++LEXICON Vinfl-Voice
++
++ Vinfl-Common ;
++%<coop%>:%>цг%{А1%}%{А2%} Vinfl-Common ;  ! cooperative
+ 
+ LEXICON Pronouns
+ 
+@@ -833,33 +842,33 @@ LEXICON Verbs
+ тэг:тэг Vinfl-IV ; ! "do such"
+ ингэ:ингэ Vinfl-IV ; ! "do thus" ! FIXME: with э?
+ барь:барь Vinfl-TV ; ! "grab"
+-сонс:сонс Vinfl-IV ; ! "listen"  FIXME: IV/TV?
++сонсо:сонсо Vinfl-IV ; ! "listen"  FIXME: IV/TV?
+ бос:бос Vinfl-IV ; ! "stand"
+ чад:чад Vinfl-IV ; ! "be able to" FIXME: IV/TV?
+ ярь:ярь Vinfl-IV ; ! "speak"
+ гар:гар Vinfl-IV ; ! "leave"
+ ол:ол Vinfl-TV ; ! "find"
+ хай:хай Vinfl-TV ; ! "look for"
+-март:март Vinfl-TV ; ! "forget"
++марта:марта Vinfl-TV ; ! "forget"
+ тавь:тавь Vinfl-TV ; ! "put"
+ хий:хий Vinfl-TV ; ! "do/make/put in"
+ хэл:хэл Vinfl-IV ; ! "say"
+ хүр:хүр Vinfl-TV ; ! "reach"
+ амьдр:амьдр Vinfl-IV ; ! "live"
+-ажилл:ажилл Vinfl-IV ; ! "work"
++ажилла:ажилла Vinfl-IV ; ! "work"
+ эхэл:эхэл Vinfl-IV ; ! "begin"
+ дуус:дуус Vinfl-IV ; ! "finish"
+ гар:гар Vinfl-IV ; ! "leave"
+ ор:ор%{ъ%} Vinfl-IV ; ! "go/come in, enter"
+ зар:зар%{ъ%} Vinfl-TV; ! "announce for sale" ??
+ зориул:зориул Vinfl-TV ; ! "dedicate"
+-үйлд:үйлд Vinfl-TV ; ! "create"
++үйлдэ:үйлдэ Vinfl-TV ; ! "create"
+ ид:ид Vinfl-TV ; ! "eat"
+ сан:сан Vinfl-TV ; ! "miss"
+ боль:боль Vinfl-TV ; ! "stop, halt, bring to an end"
+ шинж:шинж Vinfl-TV ; ! "investigate" ?
+ зас:зас Vinfl-TV ; ! "fix"
+-холб:холб Vinfl-IV ; ! "tie, connect" - takes comm objects
++холбо:холбо Vinfl-IV ; ! "tie, connect" - takes comm objects
+ сонго:сонго Vinfl-TV ; ! "choose"
+ ойлго:ойлго Vinfl-TV ; ! "understand"
+ бүтээ:бүтээ Vinfl-TV ; ! "create"  ! Use/MT
+@@ -867,8 +876,8 @@ LEXICON Verbs
+ мэд:мэд Vinfl-TV ; ! "know"
+ хэмээ:хэмээ Vinfl-TV ; ! "say (literary)"
+ суу:суу Vinfl-IV ; ! "sit"
+-оролц:оролц Vinfl-IV ; ! "catch up, step in"
+-тогл:тогл Vinfl-IV ; ! "play"
++оролцо:оролцо Vinfl-IV ; ! "catch up, step in"
++тогло:тогло Vinfl-IV ; ! "play"
+ бий% бол:бий% бол Vinfl-IV ; ! "come into being"
+ хуур:хуур Vinfl-TV ; ! "fry"
+ хорь:хорь Vinfl-TV ; ! "suppress"
+@@ -911,9 +920,9 @@ LEXICON Verbs
+ уйл:уйл Vinfl-IV ; ! "cry"
+ оль:оль Vinfl-TV ; ! "gore"
+ уль:уль Vinfl-IV ; ! "yawn, wail, moan"
+-эрхэмл:эрхэмл Vinfl-IV ; ! "value, prize"
+-оролц:оролц Vinfl-IV ; ! "participate, take part in"  ! Der/Coop
+-суралц:суралц Vinfl-IV ; ! "study"  ! Der/Coop
++эрхэмлэ:эрхэмлэ Vinfl-IV ; ! "value, prize"
++оролцо:оролцо Vinfl-IV ; ! "participate, take part in"  ! Der/Coop
++суралца:суралца Vinfl-IV ; ! "study"  ! Der/Coop
+ сэргийлэх:сэргийл Vinfl-IV ; ! "be cautious, guard against, prevent"
+ асуу:асуу Vinfl-TV ; ! "ask"
+ 
+@@ -1045,6 +1054,10 @@ LEXICON Particles
+ 
+ бүү%<imp%>%<neg%>:бүү # ;   ! negative imperative particle ≈ "don't ___ !"
+ шүү%<mod_ass%>:шүү # ;      ! assertive modal particle
++уу%<qst%>:уу # ;            ! yes/no-question particle (written apart)
++үү%<qst%>:үү # ;            ! "
++вэ%<qst%>:вэ # ;            ! wh-question particle
++бэ%<qst%>:бэ # ;            ! "
+ 
+ LEXICON ProperNouns
+ 
+diff --git a/apertium-khk.khk.twol b/apertium-khk.khk.twol
+index cb36110..aaccf3e 100644
+--- a/apertium-khk.khk.twol
++++ b/apertium-khk.khk.twol
+@@ -7,6 +7,7 @@ Alphabet
+  %{ъ%}:0                                 ! "
+  %{А%}:а %{I%}:ы %{У%}:у                 ! Vowels
+  %{Р%}:р
++ %{Ъ%}:0 %{Ъ%}:ъ %{Ъ%}:ь %{Я%}:я %{Я%}:е %{Я%}:ё   ! voluntative
+  %{А1%}:а %{А2%}:а                       ! new {А} vowels
+  ° %% %, %. %- %>:0 %  %+                ! punctuation and boundaries
+  ;
+@@ -45,6 +46,11 @@ Nasal = н м ;
+ 
+ Y = е я ё ;
+ 
++! voluntative {Ъ}
++BackV = а у о я ё ю ы ;
++FrontV = э ү ө и е ;
++Hard = б в г д ж з к л м н п р с т ф х ц ч ш ;      ! a consonant that takes ъ/ь (not й, ь)
++
+ 
+ Rules
+ 
+@@ -167,15 +173,13 @@ Vx:0 <=> :NonVow _ %>: (%{г%}:) %{I%}: ;
+ "{А} vowel harmony"
+ %{А%}:Vy <=> :Vx [ :NonVow* :Cons ]/[ :0 | ь:и | %{а%}:и ]* _ ;
+          except
+-!             :Vx [ :NonVow* ]/[ :0 | ь:и | %{а%}:и ]* :%  [ :NonVow* :Cons ]/:0* _ ;
+-!             :Vx [ :NonVow* :Cons ]/[ :0 | ь:и | %{а%}:и ]* :%  [ :NonVow* ]/:0* _ ;
+-             :Vx [ :NonVow* :Cons ]/[ :0 | ь:и | %{а%}:и | :%  ]* :NonVow*/:0* _ ;
++             :Vx [ :NonVow* ]/[ :0 | ь:и | %{а%}:и ]* :%  [ :NonVow* ]/[ :0 | ь:и | %{а%}:и | :%  ]* _ ;
+          where Vx in ( ү э ө о у а )
+                Vy in ( э э ө о а а )
+          matched ;
+ 
+ "{А} vowel harmony across space" ! e.g., дахь/дэх, but not дөх/дохь
+-%{А%}:Vy <=> :Vx [ :NonVow* :Cons ]/[ :0 | ь:и | %{а%}:и | :%  ]* :NonVow*/:0* _ ;
++%{А%}:Vy <=> :Vx [ :NonVow* ]/[ :0 | ь:и | %{а%}:и ]* :%  [ :NonVow* ]/[ :0 | ь:и | %{а%}:и | :%  ]* _ ;
+ !             :Vx [ :NonVow* ]/[ :0 | ь:и | %{а%}:и ]* :%  [ :NonVow* :Cons ]/:0* _ ;
+ !             :Vx [ :NonVow* :Cons ]/[ :0 | ь:и | %{а%}:и ]* :%  [ :NonVow* ]/:0* _ ;
+          where Vx in ( ү э ө о у а )
+@@ -240,10 +244,24 @@ Vx:0 <=> :NonVow _ %>: (%{г%}:) %{I%}: ;
+ !!             ь:/:0 _ ;
+ 
+ 
++!!!! voluntative {Ъ}{Я} !!!!
++
++"{Ъ} is ъ after a consonant of a back stem" ! явъя, гаръя
++%{Ъ%}:ъ <=> :BackV [ :NonVow* :Hard ]/:0* _ ;
++
++"{Ъ} is ь after a consonant of a front stem" ! үзье, өгье, ирье
++%{Ъ%}:ь <=> :FrontV [ :NonVow* :Hard ]/:0* _ ;
++
++"{Я} harmony" ! явъя, байя, оръё, орцгооё, үзье, хийе
++%{Я%}:Vy <=> :Vx [ :NonVow* ]/:0* _ ;
++        where Vx in ( а у я ю ы о ё э ү ө и е )
++              Vy in ( я я я я я ё ё е е е е е )
++        matched ;
++
+ !!!! {У} stuff !!!!
+ 
+ "{У} vowel harmony"
+-%{У%}:ү <=> :FrontVow [ :NonVow* :NonVow ]/[ :0 | %  ] _ ;
++%{У%}:ү <=> :FrontVow [ :NonVow* ]/[ :0 | %  ] _ ;   ! also гэнэ үү
+             .#. :NonVow* :и [ :NonVow* :NonVow ]/[ :0 | %  ] _ ;
+ 
+ "{У} vowel harmony 2"

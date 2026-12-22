@@ -50,6 +50,10 @@ with `khk.patch` applied and the stems of `extra.lexc` added.
   *яваагаа*), but not the dative, whose ‑аад would be the perfective converb.
 * **‑лгүй** (`<lik>`, "likely to be" at the end of a sentence, otherwise "without being"), missing upstream: the infinitive with its ‑х replaced,
   *байх* → *байлгүй*, *явах* → *явалгүй*, *идэх* → *идэлгүй*, *амрах* → *амралгүй*.
+* **The converb ‑ж/‑ч of a stem whose cluster opens** (`<gna>`, тусал‑/тусл‑) goes on the open spelling
+  after л and р: *тусалж*, *судалж*, *хөдөлж*, *амарч*, *мэдэрч* (were *туслаж*, *судлаж*, *амраж* …). After
+  other consonants it stays on the cluster, with its vowel: *дамнаж*, *ихсэж*, *шархдаж*. The markers
+  `{Жо}` and `{Жк}` (zero on the surface) let two twol rules check the stem's last letter.
 * **Instrumental of hidden‑н nouns** has no н: *нараар*, *шүдээр*, *алгаар* (were *нарнаар* …).
 * **The infinitive before a case ending** keeps its vowel after a consonant stem: *явахаас*,
   *үзэхийг*, *болохоос* (were *явхаас*, *үзхийг* …).

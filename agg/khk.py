@@ -144,7 +144,8 @@ def derive(steps: list, fst) -> list:
 
     Apertium lists such verbs as stems of their own (нэрлэ<v><tv>), so the root, the stem without
     -лА, is put in front when the analyser reads it as a noun or an adjective (нэр, хэрэг, ажил).
-    Before that, nouns in -лт and adjectives in -гүй get their root (see _suffix_derivations), so
+    A verb in -л whose vowel opens a cluster (тусал-, туслах) is read the same way: тус → тусал-,
+    /тус +л/. Before that, nouns in -лт and adjectives in -гүй get their root (see _suffix_derivations), so
     ашиглалт builds up as ашиг → ашигла- → ашиглалт.
     """
     from .build import Step
@@ -154,15 +155,32 @@ def derive(steps: list, fst) -> list:
     if first is None or first.kind != "stem" or "<v>" not in first.analysis:
         return steps
     stem = first.form.rstrip("-")
-    if not _LA.search(stem) or len(stem) < 4:
+    notation = ""
+    if _LA.search(stem) and len(stem) >= 4:
+        root = stem[:-2]
+    elif _fleeting_l(stem, first.analysis, fst):
+        root, notation = stem[:-2], "+л"   # тусал-: the vowel before л opens a cluster (туслах)
+    else:
         return steps
-    root = stem[:-2]
-    readings = [a for a, _ in fst.analyse(root) if a.split("<", 1)[0] == root]
-    reading = next((a for tag in ("<n><nom>", "<adj>") for a in readings if a.endswith(tag)), None)
+    reading = _reading(fst, root, ("<n><nom>", "<adj>"))
     if reading is None:
         return steps
-    stem_step = Step(first.form, first.analysis, [DER_LA], kind="stem", status=first.status)
+    stem_step = Step(first.form, first.analysis, [DER_LA], kind="stem", status=first.status,
+                     notation=notation)
     return [Step(root, reading, [], status="lemma")] + [stem_step] + steps[1:]
+
+
+_FLEETING_L = re.compile(r"(?<=[^аэоөуүиыяеёю])[аэоө]л$")
+
+
+def _fleeting_l(stem: str, analysis: str, fst) -> bool:
+    """A verb in -л whose vowel before л comes only before a consonant: тусал- (тусална, тусалж)
+    but туслах. Such a verb is a word plus -л(А): тус → тусал-, shown /тус +л/."""
+    if not _FLEETING_L.search(stem) or len(stem) < 5:
+        return False
+    head = analysis.split("<", 1)[1] if "<" in analysis else ""
+    infinitive = fst.generate(f"{stem}<{head}<ger><nom>")
+    return any(f.startswith(stem[:-2] + "л") for f in infinitive)
 
 
 def _is_pronoun_genitive(step) -> bool:

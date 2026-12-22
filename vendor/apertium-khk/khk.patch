@@ -1,5 +1,5 @@
 diff --git a/apertium-khk.khk.lexc b/apertium-khk.khk.lexc
-index 1d50b16..1a2257b 100644
+index 1d50b16..570b2a3 100644
 --- a/apertium-khk.khk.lexc
 +++ b/apertium-khk.khk.lexc
 @@ -68,6 +68,7 @@ Multichar_Symbols
@@ -33,7 +33,7 @@ index 1d50b16..1a2257b 100644
  
  !!! Participles
  
-@@ -187,6 +192,10 @@ Multichar_Symbols
+@@ -187,6 +192,12 @@ Multichar_Symbols
  %{ъ%}         ! blocks voicing assimilation, mostly of Д for "irregular" locatives and Ж irregular verbal adverbs
  %{Ж%}
  %{Р%}
@@ -41,10 +41,12 @@ index 1d50b16..1a2257b 100644
 +%{Я%}         ! voluntative vowel: я / е / ё
 +%{О%}         ! comitative vowel: тай / тэй / той (ө takes тэй)
 +%{И%}         ! the и of the intensive -чих-: transparent to vowel harmony (босчихов, явчихсан)
++%{Жо%}        ! converb on the open spelling of a stem (тусалж): only after л, р
++%{Жк%}        ! converb on the cluster spelling of a stem (дамнаж): not after л, р
  
  %>            ! Morpheme boundary
  !%             ! Space
-@@ -215,6 +224,10 @@ Numbers ;
+@@ -215,6 +226,10 @@ Numbers ;
  Particles ;     ! UGH
  ProperNouns ;
  Punctuation ;
@@ -55,7 +57,7 @@ index 1d50b16..1a2257b 100644
  
  
  LEXICON Clit-Qst
-@@ -259,8 +272,22 @@ LEXICON Cases-Normal
+@@ -259,8 +274,22 @@ LEXICON Cases-Normal
  
  %<gens%>:%>%{а%}н # ;
  
@@ -78,7 +80,7 @@ index 1d50b16..1a2257b 100644
  
  LEXICON Cases-ExtraN
  
-@@ -275,8 +302,8 @@ LEXICON Cases-ExtraN
+@@ -275,8 +304,8 @@ LEXICON Cases-ExtraN
  %<abl%>:%>%{Н%}%{А1%}%{А2%}с Clit ;
  %<abl%>%<refl%>:%>%{Н%}%{А1%}%{А2%}с%>%{А1%}%{А2%} Clit ;
  
@@ -89,7 +91,7 @@ index 1d50b16..1a2257b 100644
  
  %<dat%>:%>%{а%}%{Н%}д Clit ;               ! (with exceptional forms in т)
  %<dat%>%<refl%>:%>%{Н%}д%{А1%}%{А2%} Clit ;  ! (with exceptional forms in т)
-@@ -285,7 +312,11 @@ LEXICON Cases-ExtraN
+@@ -285,7 +314,11 @@ LEXICON Cases-ExtraN
  
  %<gens%>:%>%{а%}н # ;
  
@@ -101,7 +103,7 @@ index 1d50b16..1a2257b 100644
  
  LEXICON PrnInfl
  
-@@ -340,40 +371,108 @@ LEXICON NP-TOP
+@@ -340,40 +373,126 @@ LEXICON NP-TOP
  
  LEXICON Vinfl-Common
  
@@ -109,6 +111,7 @@ index 1d50b16..1a2257b 100644
 +Vinfl-Aor ;
 +Vinfl-V ;
 +Vinfl-C ;
++Vinfl-Gna ;
 +
 +! A verb's endings in three parts, so that a stem may take only some of them:
 +! Vinfl-V: endings that begin with a vowel (амрах, амраад); Vinfl-C: with a consonant (амарсан,
@@ -132,7 +135,6 @@ index 1d50b16..1a2257b 100644
  %<past%>%<neg%>:%>%{г%}%{А1%}%{А2%}гүй Clit ;
  %<past%>%<frm%>:%>%{а%}в # ;  ! FIXME: figure this out
 +%<ger%>:%>%{а%}х Cases-Normal ;
-+%<gna%>:%>%{а%}%{Ж%} # ;
 +%<gna_imp%>:%>%{а%}н # ;
 +%<gna_prf%>:%>%{г%}%{А1%}%{А2%}д # ;
 +%<ger_impf%>:%>%{г%}%{А1%}%{А2%} Cases-Impf ;  ! imperfective verbal noun: яваа, ирээ, гараа, байгаа
@@ -141,8 +143,24 @@ index 1d50b16..1a2257b 100644
 +%<sug%>:%>%{г%}%{А1%}%{А2%}ч # ;           ! suggestion
  
 -%<past%>%<evid%>:%{Ж%}ээ # ;
-+LEXICON Vinfl-C
++LEXICON Vinfl-Gna
++! The converb -ж/-ч, not in Vinfl-V: a stem whose cluster opens takes it on the open spelling
++! after л and р (тусалж, амарч, not туслаж), otherwise on the cluster (дамнаж, not даманаж).
++! The markers {Жо} and {Жк} let the twol rules check the stem's last letter.
++
++%<gna%>:%>%{а%}%{Ж%} # ;
++
++LEXICON Vinfl-Gna-Open
++
++%<gna%>:%>%{Жо%}%{а%}%{Ж%} # ;
  
++LEXICON Vinfl-V-Cluster
++
++ Vinfl-V ;
++%<gna%>:%>%{Жк%}%{а%}%{Ж%} # ;
++
++LEXICON Vinfl-C
++
 +%<past%>:%>с%{а%}н Clit ;
 +%<past%>%<evid%>:%{Ж%}ээ # ;
  %<ifi%>:%>л%{А1%}%{А2%} # ;
@@ -194,6 +212,7 @@ index 1d50b16..1a2257b 100644
 + Vinfl-Aor-CC ;
 + Vinfl-V ;
 + Vinfl-C ;
++ Vinfl-Gna ;
 +%<coop%>:%>цг%{А1%}%{А2%} Vinfl-Common ;
 +%<intens%>:%>ч%{И%}х Vinfl-Common ;
 +
@@ -202,11 +221,11 @@ index 1d50b16..1a2257b 100644
 +
 +LEXICON Vinfl-TV-V
 +
-+%<v%>%<tv%>: Vinfl-V ;
++%<v%>%<tv%>: Vinfl-V-Cluster ;
 +
 +LEXICON Vinfl-IV-V
 +
-+%<v%>%<iv%>: Vinfl-V ;
++%<v%>%<iv%>: Vinfl-V-Cluster ;
 +
 +LEXICON Vinfl-TV-C
 +
@@ -220,12 +239,13 @@ index 1d50b16..1a2257b 100644
 +
 + Vinfl-Aor ;
 + Vinfl-C ;
++ Vinfl-Gna-Open ;
 +%<coop%>:%>цг%{А1%}%{А2%} Vinfl-Common ;
 +%<intens%>:%>ч%{И%}х Vinfl-Common ;
  
  LEXICON Pronouns
  
-@@ -495,6 +594,14 @@ LEXICON Adv
+@@ -495,6 +614,14 @@ LEXICON Adv
  
  %<adv%>: # ;
  
@@ -240,7 +260,7 @@ index 1d50b16..1a2257b 100644
  
  LEXICON Nouns
  
-@@ -833,33 +940,35 @@ LEXICON Verbs
+@@ -833,33 +960,35 @@ LEXICON Verbs
  тэг:тэг Vinfl-IV ; ! "do such"
  ингэ:ингэ Vinfl-IV ; ! "do thus" ! FIXME: with э?
  барь:барь Vinfl-TV ; ! "grab"
@@ -283,7 +303,7 @@ index 1d50b16..1a2257b 100644
  сонго:сонго Vinfl-TV ; ! "choose"
  ойлго:ойлго Vinfl-TV ; ! "understand"
  бүтээ:бүтээ Vinfl-TV ; ! "create"  ! Use/MT
-@@ -867,8 +976,8 @@ LEXICON Verbs
+@@ -867,8 +996,8 @@ LEXICON Verbs
  мэд:мэд Vinfl-TV ; ! "know"
  хэмээ:хэмээ Vinfl-TV ; ! "say (literary)"
  суу:суу Vinfl-IV ; ! "sit"
@@ -294,7 +314,7 @@ index 1d50b16..1a2257b 100644
  бий% бол:бий% бол Vinfl-IV ; ! "come into being"
  хуур:хуур Vinfl-TV ; ! "fry"
  хорь:хорь Vinfl-TV ; ! "suppress"
-@@ -911,9 +1020,9 @@ LEXICON Verbs
+@@ -911,9 +1040,9 @@ LEXICON Verbs
  уйл:уйл Vinfl-IV ; ! "cry"
  оль:оль Vinfl-TV ; ! "gore"
  уль:уль Vinfl-IV ; ! "yawn, wail, moan"
@@ -307,7 +327,7 @@ index 1d50b16..1a2257b 100644
  сэргийлэх:сэргийл Vinfl-IV ; ! "be cautious, guard against, prevent"
  асуу:асуу Vinfl-TV ; ! "ask"
  
-@@ -965,6 +1074,12 @@ LEXICON Postadverbs
+@@ -965,6 +1094,12 @@ LEXICON Postadverbs
  
  LEXICON Adverbs
  
@@ -320,7 +340,7 @@ index 1d50b16..1a2257b 100644
  сайн:сайн Adv ; ! "well"
  их:их Adv ; ! "very"
  тун:тун Adv ; ! "very"
-@@ -1045,6 +1160,10 @@ LEXICON Particles
+@@ -1045,6 +1180,10 @@ LEXICON Particles
  
  бүү%<imp%>%<neg%>:бүү # ;   ! negative imperative particle ≈ "don't ___ !"
  шүү%<mod_ass%>:шүү # ;      ! assertive modal particle
@@ -332,10 +352,10 @@ index 1d50b16..1a2257b 100644
  LEXICON ProperNouns
  
 diff --git a/apertium-khk.khk.twol b/apertium-khk.khk.twol
-index cb36110..5003ed6 100644
+index cb36110..f50b071 100644
 --- a/apertium-khk.khk.twol
 +++ b/apertium-khk.khk.twol
-@@ -7,7 +7,10 @@ Alphabet
+@@ -7,7 +7,11 @@ Alphabet
   %{ъ%}:0                                 ! "
   %{А%}:а %{I%}:ы %{У%}:у                 ! Vowels
   %{Р%}:р
@@ -343,10 +363,11 @@ index cb36110..5003ed6 100644
   %{А1%}:а %{А2%}:а                       ! new {А} vowels
 + %{О%}:а %{О%}:э %{О%}:о                 ! comitative -тай/-тэй/-той
 + %{И%}:и                                 ! the и of the intensive -чих-, transparent to harmony
++ %{Жо%}:0 %{Жк%}:0                       ! converb markers: open or cluster spelling of a stem
   ° %% %, %. %- %>:0 %  %+                ! punctuation and boundaries
   ;
  
-@@ -45,6 +48,11 @@ Nasal = н м ;
+@@ -45,6 +49,11 @@ Nasal = н м ;
  
  Y = е я ё ;
  
@@ -358,7 +379,7 @@ index cb36110..5003ed6 100644
  
  Rules
  
-@@ -165,17 +173,15 @@ Vx:0 <=> :NonVow _ %>: (%{г%}:) %{I%}: ;
+@@ -165,17 +174,15 @@ Vx:0 <=> :NonVow _ %>: (%{г%}:) %{I%}: ;
               :и/:0 _ ;
  
  "{А} vowel harmony"
@@ -381,7 +402,7 @@ index cb36110..5003ed6 100644
  !             :Vx [ :NonVow* ]/[ :0 | ь:и | %{а%}:и ]* :%  [ :NonVow* :Cons ]/:0* _ ;
  !             :Vx [ :NonVow* :Cons ]/[ :0 | ь:и | %{а%}:и ]* :%  [ :NonVow* ]/:0* _ ;
           where Vx in ( ү э ө о у а )
-@@ -183,7 +189,7 @@ Vx:0 <=> :NonVow _ %>: (%{г%}:) %{I%}: ;
+@@ -183,7 +190,7 @@ Vx:0 <=> :NonVow _ %>: (%{г%}:) %{I%}: ;
           matched ;
  
  "{А} vowel harmony for Y ''vowels''"
@@ -390,7 +411,7 @@ index cb36110..5003ed6 100644
           except
               :Cons* :и [ :NonVow* :NonVow ]/[ :0 | :%  ] _ %{А2%}: ;
           where Vx in ( е ё и )  ! я ю
-@@ -191,7 +197,7 @@ Vx:0 <=> :NonVow _ %>: (%{г%}:) %{I%}: ;
+@@ -191,7 +198,7 @@ Vx:0 <=> :NonVow _ %>: (%{г%}:) %{I%}: ;
           matched ;
  
  "{А} vowel harmony for Y ''vowels'' across space"
@@ -399,7 +420,7 @@ index cb36110..5003ed6 100644
           except
               :Cons* :и [ :NonVow* :NonVow ]/[ :0 | :%  ] _ %{А2%}: ;
               .#. (:Cons) :Vx [ [ :NonVow* :NonVow ]/[ :0 ]* - Y: ] _ ;
-@@ -240,10 +246,33 @@ Vx:0 <=> :NonVow _ %>: (%{г%}:) %{I%}: ;
+@@ -240,10 +247,33 @@ Vx:0 <=> :NonVow _ %>: (%{г%}:) %{I%}: ;
  !!             ь:/:0 _ ;
  
  
@@ -434,7 +455,7 @@ index cb36110..5003ed6 100644
              .#. :NonVow* :и [ :NonVow* :NonVow ]/[ :0 | %  ] _ ;
  
  "{У} vowel harmony 2"
-@@ -271,15 +300,18 @@ Vx:0 <=> :NonVow _ %>: (%{г%}:) %{I%}: ;
+@@ -271,15 +301,18 @@ Vx:0 <=> :NonVow _ %>: (%{г%}:) %{I%}: ;
  !         matched ;
  
  "inserted {а} and its harmony"
@@ -459,7 +480,7 @@ index cb36110..5003ed6 100644
           except
               [ :Vow :л ]/:0 _ [ :л :Vow ]/:0 ;   ! өгүүллийг
               [ :Vow [ [ :Sonorant - :Nasal ] (:ь) ] ]/:0 _ [ %{Ж%}: ]/:0 .#. ;    ! ирж, явч
-@@ -300,7 +332,8 @@ Vx:0 <=> :NonVow _ %>: (%{г%}:) %{I%}: ;
+@@ -300,7 +333,8 @@ Vx:0 <=> :NonVow _ %>: (%{г%}:) %{I%}: ;
           matched ;
  
  "{а} vowel harmony for Y cons"
@@ -469,7 +490,7 @@ index cb36110..5003ed6 100644
                    ! идэж
               !.#. (:NonVow) :Vx [ [ :NonVow - Y: ] ( [ :NonVow - Y: ] ) ]/:0 _ [ :д | :в | :н | :л | :г ] .#. ;
           except
-@@ -309,7 +342,7 @@ Vx:0 <=> :NonVow _ %>: (%{г%}:) %{I%}: ;
+@@ -309,7 +343,7 @@ Vx:0 <=> :NonVow _ %>: (%{г%}:) %{I%}: ;
               !ь:/[ :0 - ь:0 ] _ х: ;
               ь:/[ :0 - ь:0 ] _ [ х: | н: | в: ] ;
               [ :Vow | %{а%}: ] [ :л | :Nasal | :Y | :р ]/:0 _ :д ;
@@ -478,3 +499,15 @@ index cb36110..5003ed6 100644
               :NonVow _ :л [ :Vow | %{а%}: ] ;
               :Vow :й :0* _ ;             ! хийх, хийж
           where Vx in ( я е ю ё и )
+@@ -381,3 +415,11 @@ Vx:0 <=> :NonVow _ %>: (%{г%}:) %{I%}: ;
+ 
+ "{Н} deletes in dative after diphthongs"
+ %{Н%}:0 <=> :Vow :й %>: %{а%}: _ д ;
++
++!!!! the converb on a stem with two spellings (тусал-/тусл-) !!!!
++
++"The converb takes the open spelling after л and р" ! тусалж, амарч (not даманаж)
++%{Жо%}:0 => [ :л | :р ] (%{ъ%}:) %>: _ ;
++
++"The converb takes the cluster spelling otherwise" ! дамнаж (not туслаж)
++%{Жк%}:0 /<= [ :л | :р ] %>: _ ;

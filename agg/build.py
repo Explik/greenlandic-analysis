@@ -349,7 +349,7 @@ def build_up(analysis: str, lang: Language, fst: Morphology, word: str | None = 
         alt = lang.alternant(before, cur) if lang.alternant else None
         if alt:
             s.ending = "-" + cur[len(alt):]
-        s.notation = notation_ending(before, cur, lang, s.tags_added, strip, prefixes)
+        s.notation = s.notation or notation_ending(before, cur, lang, s.tags_added, strip, prefixes)
         s.gloss = "; ".join(tag_gloss(t, lang) for t in s.tags_added)
         notes = [s.note] if s.note else []
         if stripped:

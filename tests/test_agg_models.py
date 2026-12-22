@@ -247,6 +247,15 @@ def test_mongolian_patched_forms():
     steps = build_up(m.analyse("хангалтгүй")[0][0], lang, m, word="хангалтгүй")
     assert [s.form for s in steps] == ["ханга-", "хангалт", "хангалтгүй"] and steps[1].status == "unverified"
     assert "noun-forming" in steps[1].gloss and "without" in steps[2].gloss
+    # the converb -ж/-ч of a stem whose cluster opens goes on the open spelling after л and р
+    # (тусалж, амарч), on the cluster otherwise (дамнаж); a verb in -л from a noun starts from it
+    for word, expected in [("тусалж", "/тус +л +ж/ → тусалж"), ("тусална", "/тус +л +на/ → тусална"),
+                           ("судалж", "/судал +ж/ → судалж"), ("амарч", "/амар +ч/ → амарч")]:
+        assert lang.summary(build_up(m.analyse(word)[0][0], lang, m, word=word)) == expected
+    steps = build_up(m.analyse("тусалж")[0][0], lang, m, word="тусалж")
+    assert [s.form for s in steps] == ["тус", "тусал-", "тусалж"] and "verb-forming" in steps[1].gloss
+    assert m.analyse("туслаж") == [] and m.generate("даман<v><iv><gna>") == ["дамнаж"]
+    assert m.generate("ихэс<v><iv><gna>") == ["ихсэж"] and m.generate("ал<v><tv><gna>") == ["алж"]
     # the directive written together with its noun is read, and built up in the standard spelling
     for word, analysis in [("ажилруу", "ажил<n><dir>"), ("гэрлүү", "гэр<n><dir>"), ("эндрүү", "энд<adv><dir>")]:
         assert [a for a, _ in m.analyse(word)] == [analysis]

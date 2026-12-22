@@ -330,6 +330,8 @@ def build_up(analysis: str, lang: Language, fst: Morphology, word: str | None = 
 
     if lang.adjust:
         steps = lang.adjust(steps)
+    if lang.derive:
+        steps = lang.derive(steps, fst)
 
     # endings, glosses, notes
     prefixes = lang.prefixes and p.pos in lang.verbal

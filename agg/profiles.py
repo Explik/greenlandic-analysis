@@ -51,6 +51,7 @@ class Language:
     alternant: Callable | None = None               # (prev, cur) -> changed stem cur is built on
     base_candidates: Callable | None = None         # lemma -> possible base forms (kez → kéz)
     adjust: Callable | None = None                  # steps -> steps, before endings are computed
+    derive: Callable | None = None                  # (steps, fst) -> steps: a derived stem's root first (нэр → нэрлэ-)
     contrast: Callable | None = None                # analysis -> (label, opposite analysis or candidates): явсан ↔ яваагүй
     contrast_help: str = ""                         # what the contrast toggle shows, for its help text
     prefixes: bool = False                          # endings may be prefixes or infixes (Georgian ვ-)
@@ -159,8 +160,8 @@ KHK_GLOSSES = {
     "past": "past tense", "aor": "present-future", "evid": "evidential past", "hab": "habitual",
     "imp": "imperative", "sug": "suggestive: why don't you", "vol": "voluntative: let's",
     "gna": "converb: and, -ing", "gna_cnd": "conditional converb: if", "gna_imp": "imperfective converb: while",
-    "gna_prf": "perfective converb: having done", "gna_until": "converb: until",
-    "ger": "participle", "ger_imp": "imperfective participle", "ger_prf": "perfective participle: (who) did",
+    "gna_prf": "perfective converb: having done", "der_la": "verb-forming suffix: makes a verb of the noun or adjective", "gna_until": "converb: until",
+    "ger": "participle", "ger_imp": "habitual participle: (who) usually does", "ger_prf": "perfective participle: (who) did",
     "ifi": "witnessed past", "subst": "used as a noun",
     "pers": "personal pronoun", "p1": "1st person", "p2": "2nd person", "p3": "3rd person",
     "sg": "singular", "frm": "formal",
@@ -182,6 +183,7 @@ MONGOLIAN = Language(
     glosses=KHK_GLOSSES,
     vowels=frozenset("аэиоуөүыяеёюАЭИОУӨҮЫЯЕЁЮ"),
     adjust=khk.adjust,
+    derive=khk.derive,
     contrast=khk.contrast,
     summary=khk.summary,
     contrast_help="For a past or present-future verb, also build up its negative (явсан → яваагүй) "

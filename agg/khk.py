@@ -45,6 +45,33 @@ def adjust(steps: list) -> list:
     return _independent_genitive(_negative_on_infinitive(_coop_first(steps)))
 
 
+DER_LA = "<der_la>"   # not an Apertium tag: the verb-forming -лА of a stem such as нэрлэ-
+_LA = re.compile(r"(?<=[^аэоөуүиыяеёю])л[аэоө]$")
+
+
+def derive(steps: list, fst) -> list:
+    """A verb made from a noun or adjective with -лА starts from that word: нэр → нэрлэ- → нэрлэдэг.
+
+    Apertium lists such verbs as stems of their own (нэрлэ<v><tv>), so the root, the stem without
+    -лА, is put in front when the analyser reads it as a noun or an adjective (нэр, хэрэг, ажил).
+    """
+    from .build import Step
+
+    first = steps[0] if steps else None
+    if first is None or first.kind != "stem" or "<v>" not in first.analysis:
+        return steps
+    stem = first.form.rstrip("-")
+    if not _LA.search(stem) or len(stem) < 4:
+        return steps
+    root = stem[:-2]
+    readings = [a for a, _ in fst.analyse(root) if a.split("<", 1)[0] == root]
+    reading = next((a for tag in ("<n><nom>", "<adj>") for a in readings if a.endswith(tag)), None)
+    if reading is None:
+        return steps
+    stem_step = Step(first.form, first.analysis, [DER_LA], kind="stem", status=first.status)
+    return [Step(root, reading, [], status="lemma")] + [stem_step] + steps[1:]
+
+
 def _is_pronoun_genitive(step) -> bool:
     return "<prn><pers>" in step.analysis and step.analysis.endswith("<gen>")
 

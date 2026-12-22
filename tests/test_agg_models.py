@@ -24,7 +24,7 @@ EXTRA_READINGS = [("автобусны", "автобус<n><gen>"), ("автоб
                   ("амарна", "амар<v><iv><aor>"), ("амрах", "амар<v><iv><ger><nom>"),
                   ("бичнэ", "бич<v><tv><aor>"), ("судалгааны", "судалгаа<n><gen>")]
 EXTRA_BUILDS = [("автобусны", "/автобус +ны/ → автобусны"), ("гомдоно", "/гомд +оно/ → гомдоно"),
-                ("амарна", "/амар +на/ → амарна"), ("ашигласан", "/ашигла +сан/ → ашигласан"),
+                ("амарна", "/амар +на/ → амарна"), ("ашигласан", "/ашиг +ла +сан/ → ашигласан"),
                 ("орчуулгын", "/орчуулга ±ын/ → орчуулгын"),
                 # an irregular plural, listed as the noun's own plural (Ninfl-Pl)
                 ("эмэгтэйчүүд", "/эмэгтэй +чүүд/ → эмэгтэйчүүд"),
@@ -188,6 +188,9 @@ def test_mongolian_patched_forms():
                            ("мэдэхгүй", "/мэд +эх +гүй/ → мэдэхгүй"),
                            # a pronoun's -х form is built on its genitive
                            ("чинийх", "/чиний +х/ → чинийх"), ("минийх", "/миний +х/ → минийх"),
+                           # a verb made from a noun with -лА starts from the noun
+                           ("нэрлэдэг", "/нэр +лэ +дэг/ → нэрлэдэг"), ("ажиллана", "/ажил +ла +на/ → ажиллана"),
+                           ("тоглоно", "/тогло +но/ → тоглоно"),
                            ("байцгаахгүй", "/бай +цгаа +х +гүй/ → байцгаахгүй"),
                            ("байцгаагаагүй", "/бай +цгаа +гаагүй/ → байцгаагаагүй"),
                            ("явна", "/яв +на/ → явна"), ("ярина", "/ярь -ина/ → ярина")]:
@@ -195,6 +198,9 @@ def test_mongolian_patched_forms():
         assert lang.summary(steps) == expected
     steps = build_up(m.analyse("чинийх")[0][0], lang, m, word="чинийх")
     assert [s.form for s in steps] == ["чи", "чиний", "чинийх"]
+    steps = build_up(m.analyse("нэрлэдэг")[0][0], lang, m, word="нэрлэдэг")
+    assert [s.form for s in steps] == ["нэр", "нэрлэ-", "нэрлэдэг"]
+    assert steps[0].analysis == "нэр<n><nom>" and "verb-forming" in steps[1].gloss
     assert "уу<qst>" in [a for a, _ in m.analyse("уу")]
     assert m.generate("бол<v><iv><aor>") == ["болно"]      # unpatched: болна
     assert m.generate("нар<n><ins>") == ["нараар"]         # hidden н: unpatched нарнаар

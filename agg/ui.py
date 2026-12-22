@@ -4,6 +4,10 @@ from __future__ import annotations
 import streamlit as st
 
 from kal import translate as tr
+from kal import underlying as U
+from kal.fst import KalFST
+from scripts import download_models as giella
+from scripts.build_underlying import build_underlying
 from scripts.download_apertium import download_models, models_present
 
 from . import translate as agt
@@ -14,7 +18,13 @@ from .speller import load_checker
 
 
 @st.cache_resource(show_spinner=False)
-def get_morph(code: str) -> ApertiumMorph:
+def get_morph(code: str) -> ApertiumMorph | KalFST:
+    if LANGUAGES[code].engine == "giella":
+        if not giella.models_present():
+            with st.spinner("Downloading giella-kal transducers from GitHub (first run only) …"):
+                giella.download_models(log=lambda *_: None)
+        with st.spinner("Loading transducers …"):
+            return KalFST()
     if not models_present(code):
         with st.spinner(f"Downloading the Apertium {LANGUAGES[code].name} transducers (first run only) …"):
             download_models([code], log=lambda *_: None)
@@ -30,13 +40,29 @@ def get_checker(code: str):
         return load_checker(LANGUAGES[code].model_dir / "hu_HU")
 
 
-def load_morph_or_stop(code: str) -> ApertiumMorph:
+def load_morph_or_stop(code: str) -> ApertiumMorph | KalFST:
     try:
         return get_morph(code)
     except Exception as exc:  # noqa: BLE001
-        st.error(f"Could not load the Apertium transducers: {exc}\n\n"
-                 f"Run `python scripts/download_apertium.py {code}`.")
+        if LANGUAGES[code].engine == "giella":
+            st.error(f"Could not load the giella-kal transducers: {exc}\n\n"
+                     "Run `python scripts/download_models.py`.")
+        else:
+            st.error(f"Could not load the Apertium transducers: {exc}\n\n"
+                     f"Run `python scripts/download_apertium.py {code}`.")
         st.stop()
+
+
+@st.cache_resource(show_spinner=False)
+def underlying_ready() -> bool:
+    """Build ``models/underlying.json`` from the giella-kal lexicons if it is missing."""
+    if not U.available():
+        try:
+            with st.spinner("Reading underlying morpheme forms from the giella-kal lexicons (first run only) …"):
+                build_underlying(log=lambda *_: None)
+        except Exception:  # noqa: BLE001 - the notation is optional; the builder works without it
+            return False
+    return U.available()
 
 
 @st.cache_resource(show_spinner=False)

@@ -22,7 +22,8 @@ Llm = Callable[[list[Step], Language], list[str | None]]
 
 
 def source_text(step: Step) -> str:
-    return step.form.rstrip("-")
+    """The text to translate: a bare stem (ateqar-) is translated through its citation word."""
+    return step.citation or step.form.rstrip("-")
 
 
 def unusable(src: str, out: str | None) -> bool:

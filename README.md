@@ -35,7 +35,7 @@ The home page (`app.py`) describes each page and links to it. The pages are list
 
    Below the breakdown are the candidates sent to the model, with the ones it chose marked, and its raw JSON response. The breakdown can be downloaded as Markdown.
 
-7. **Endings builder** (separate page, `pages/4_Endings_builder.py`). Splits a **Hungarian**, **Mongolian** (Khalkha) or **Georgian** word into its chain of endings and builds it up one ending at a time, using [Apertium](https://apertium.org) transducers. Every intermediate form is regenerated, and every step gets an English translation:
+7. **Endings builder** (separate page, `pages/4_Endings_builder.py`). Splits a **Greenlandic**, **Hungarian**, **Mongolian** (Khalkha) or **Georgian** word into its chain of endings and builds it up one ending at a time, using the giella-kal transducers for Greenlandic and [Apertium](https://apertium.org) transducers for the others. Every intermediate form is regenerated, and every step gets an English translation:
 
    | Form | Translation | Ending | Meaning of the ending | Note |
    | --- | --- | --- | --- | --- |
@@ -47,7 +47,8 @@ The home page (`app.py`) describes each page and links to it. The pages are list
 
    * **Translation:** *Auto* asks Google Translate first, then an OpenAI model for the steps Google left empty or copied unchanged. *Google* or *LLM* can also be chosen on their own. The LLM is given each step's form, analysis and ending, so its glosses stay consistent. The English column can be edited.
    * **Hungarian** sound changes are explained, for example *bot* + *-val* → *bottal* ("v assimilates to the final t"), *kéz* → *kézzel*, *toll* → *tollal*, *alma* → *almával* (final a lengthens), and vowel harmony (*-ban/-ben*). Apertium's Hungarian paradigms produce some wrong forms (*botkal* next to *bottal*), so every Hungarian form is checked with the LibreOffice Hunspell dictionary. A form the generator got wrong is replaced by the rule-built form when the dictionary accepts it (marked *corrected*). A form nothing confirms is marked *unverified*.
-   * **Georgian** covers nouns only: the Apertium dictionary has almost no verbs. Postpositions count as endings (*სახლი* → *სახლები* → *სახლებს* → *სახლებში*).
+   * **Greenlandic** does not use slots: a word is a chain of derivational affixes, then one inflectional ending and any clitics. The steps come from the same breakdown as the Breakdown table (`kal/breakdown.py`), preceded by the bare root when the first stage already adds an affix: *ateq* → *ateqar-* → *ateqarpoq*. A bare stem (*ateqar-*) is translated through its citation word (*ateqarpoq*). Each step's ending is identified in learner notation by `kal/underlying.py`, from the affix lexicons of [giella-kal](https://github.com/giellalt/lang-kal) (`models/underlying.json`): -QAR, +TIP and -SSA for derivational affixes, {+vuq} for an ending whose shape depends on the stem, and +LU for clitics. An identification that rebuilds the generated form is marked *verified*. The learner line follows the word's written order, even when a step adds an affix before an ending shown earlier: /ilinniar +TIP -SSA {+vassi} +LU/ → *ilinniartissavassilu*.
+   * **Georgian** nouns take postpositions as endings (*სახლი* → *სახლები* → *სახლებს* → *სახლებში*). Verbs use a patched Apertium build (`vendor/apertium-kat/`) that adds 35 regular transitive verbs (‑ებ, ‑ავ, ‑ი and no thematic suffix: *დაწერა, გაკეთება, დახატვა, გაგზავნა* …) in all eleven screeves, with subject agreement only. A verb starts from its screeve's bare form, the 2nd person singular, which brings the preverb, version vowel and thematic suffix; person and number markers follow, and prefixes are shown as such: /დაწერ ვ- +თ/ → *დავწერთ* (ვ- goes after the preverb და-). The 3rd person plural (‑ენ, ‑ნენ, ‑ეს, ‑იან) is one step. In the perfect series the subject takes the object markers, shown as a replaced marker: /გაგიკეთებია ±მ-/ → *გამიკეთებია*. Indirect, medial and irregular verbs (*უყვარს*, *ცეკვავს*, *ყოფნა*) and object agreement are not covered.
    * **Mongolian** uses a patched Apertium build (`vendor/apertium-khk/`). The patch adds the cooperative -цгаа- ("together"), the voluntative -я/-е/-ё ("let's") and the question particles уу/үү/вэ/бэ, and fixes vowel harmony and several verb stems. A negative ending carries the tense with it (/яв +аагүй/ → *яваагүй*, not built on *явсан*), and a past or present-future verb is shown next to its opposite for contrast (*яваагүй* → Positive: /яв +сан/ → *явсан*; *явна* → Negative: /яв +ахгүй/ → *явахгүй*). The cooperative is shown as a stem before the tense ending, so *Сайн байцгаана уу* builds up as /бай +цгаа +на + уу/: бай- → байцгаа- → байцгаана → байцгаана уу. Apertium's dictionary is small, so many words are not found, and of the voice suffixes only the cooperative is covered.
 
    * **Ending notation.** The learner breakdown starts with the word's original endings, after the convention used for Greenlandic (`Qaqortoq+MIU`, `Qaqortoq-U{+vuq}`, `{±mi}`): **+** the ending is simply added (also when the stem changes, as in /kéz +ek/), **-** it eats the stem's last consonant (or Georgian's nominative -ი), **±** the ending itself changes (assimilation: -val/-vel, -vá/-vé, the subjunctive -j-). Hungarian *-val/-vel* and *-vá/-vé* are shown as written before assimilation, so the sound change is visible:
@@ -77,7 +78,9 @@ streamlit run app.py
 
 `scripts/download_models.py` downloads the latest nightly `analyser-kal` release (~17 MB) from GitHub. It extracts `analyser-gt-desc.hfstol` and `generator-gt-norm.hfstol` into `models/`. To refresh them, pass `--force`.
 
-`scripts/download_apertium.py` downloads the Endings builder models (the page also does this on first use): the nightly `apertium-hun` and `apertium-kat` packages from the [Apertium apt repository](https://apertium.projectjj.com/apt/nightly/), unpacked in pure Python into `models/apertium/<code>/`. Mongolian is not downloaded: the patched build in `vendor/apertium-khk/` (GPL-3.0, see its README) is copied into place, replacing an older copy. `bash vendor/apertium-khk/build.sh` rebuilds it from upstream and `khk.patch`, using hfst in Docker. Hungarian ships only lttoolbox binaries, which `agg/lttoolbox.py` converts to AT&T text, so no Apertium tools are needed. For Hungarian it also downloads the LibreOffice Hunspell dictionary (MPL 2.0 / LGPL 3+). Pass language codes to fetch only some, and `--force` to refresh.
+`scripts/build_underlying.py` builds `models/underlying.json`, the table of underlying morpheme forms that the Endings builder uses to identify Greenlandic endings. It reads the affix lexicons of `giellalt/lang-kal` at the commit the installed transducers were built from. The Endings builder also builds it on first use.
+
+`scripts/download_apertium.py` downloads the Endings builder models (the page also does this on first use): the nightly `apertium-hun` package from the [Apertium apt repository](https://apertium.projectjj.com/apt/nightly/), unpacked in pure Python into `models/apertium/<code>/`. Mongolian and Georgian are not downloaded: the patched builds in `vendor/apertium-khk/` and `vendor/apertium-kat/` (GPL-3.0, see their READMEs) are copied into place, replacing an older copy. `bash vendor/apertium-khk/build.sh` and `bash vendor/apertium-kat/build.sh` rebuild them from upstream and their patch, using hfst (and lexd for Georgian) in Docker. Hungarian ships only lttoolbox binaries, which `agg/lttoolbox.py` converts to AT&T text, so no Apertium tools are needed. For Hungarian it also downloads the LibreOffice Hunspell dictionary (MPL 2.0 / LGPL 3+). Pass language codes to fetch only some, and `--force` to refresh.
 
 The transducers are read with [pyhfst](https://pypi.org/project/pyhfst/), a pure-Python HFST optimized-lookup reader. No native HFST install is needed, so the app also runs on Windows.
 
@@ -127,18 +130,23 @@ You can link straight to a word: `http://localhost:8501/Reverse_lookup?lookup=il
 | `kal/ui.py` | Cached loaders shared by all pages |
 | `kal/tags.py` | Tag inventory and English glosses; `parse()` / `assemble()` convert between analysis strings and structured slots |
 | `scripts/download_models.py` | Downloads the giella-kal models |
-| `pages/4_Endings_builder.py` | The endings builder page (Hungarian, Mongolian, Georgian) |
+| `kal/underlying.py` | Identifies a Greenlandic word's morphemes in learner notation (`ateq-QAR{+vuq}`) |
+| `scripts/build_underlying.py` | Builds `models/underlying.json` from the giella-kal affix lexicons |
+| `pages/4_Endings_builder.py` | The endings builder page (Greenlandic, Hungarian, Mongolian, Georgian) |
 | `agg/att.py` | Pure-Python AT&T transducer lookup; `ApertiumMorph` with `analyse()` / `generate()` |
 | `agg/lttoolbox.py` | Converts lttoolbox `.bin` transducers to AT&T text |
 | `agg/profiles.py` | Per-language slots, defaults, written order and ending glosses |
 | `agg/build.py` | Builds a word up one ending at a time |
 | `agg/hun.py` | Hungarian assimilation / harmony notes and form choice |
 | `agg/khk.py` | Mongolian: the cooperative stem before the tense ending |
+| `agg/kal.py` | Greenlandic: steps from `kal.breakdown`, each ending identified by `kal.underlying` |
+| `agg/kat.py` | Georgian verbs: the screeve's bare form as the first step, the 3rd person plural as one ending |
 | `agg/speller.py` | Hunspell checking via spylls |
 | `agg/translate.py` | Translation of every step (Google, OpenAI, or both) |
 | `agg/ui.py` | Cached loaders for the endings builder page |
 | `scripts/download_apertium.py` | Downloads the Apertium models and the Hungarian Hunspell dictionary |
 | `vendor/apertium-khk/` | Patched Mongolian transducers, their patch and build script |
+| `vendor/apertium-kat/` | Patched Georgian transducers (verbs), their patch and build script |
 | `tests/` | Round-trip tests (analyse → parse → assemble → generate) and headless UI tests |
 
 Run the tests with `python -m pytest tests`.

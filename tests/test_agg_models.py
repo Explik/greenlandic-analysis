@@ -1,4 +1,4 @@
-"""Smoke tests on the real Apertium models (skipped until scripts/download_apertium.py has run)."""
+"""Smoke tests on the real Apertium and giella-kal models (skipped until they are downloaded)."""
 import pytest
 from streamlit.testing.v1 import AppTest
 
@@ -6,6 +6,8 @@ from agg.att import ApertiumMorph
 from agg.build import build_up, supported
 from agg.profiles import LANGUAGES
 from agg.speller import load_checker
+from kal import underlying as U
+from scripts import download_models as giella
 from scripts.download_apertium import models_present
 
 WORDS = {
@@ -58,9 +60,39 @@ def test_hungarian_bad_paradigm_is_corrected():
     assert steps[-1].form == "bottal"
 
 
+KAL_WORDS = [  # word, reading index, learner line
+    ("ateqarpoq", 1, "/ateq -QAR {+vuq}/ → ateqarpoq"),
+    ("illoqarfimmi", 0, "/illoq -QAR +VIK +MI/ → illoqarfimmi"),
+    ("ilinniartippaatit", 0, "/ilinniar +TIP {+vaatit}/ → ilinniartippaatit"),
+    ("Ilinniartissavassilu", 0, "/ilinniar +TIP -SSA {+vassi} +LU/ → Ilinniartissavassilu"),
+    ("atermiumi", 0, "/ateq +MIU +MI/ → atermiumi"),
+    ("nerivoq", 0, "/neri {+vuq}/ → nerivoq"),
+]
+
+needs_kal = pytest.mark.skipif(not (giella.models_present() and U.available()),
+                               reason="giella-kal models or models/underlying.json not built")
+
+
+@needs_kal
+@pytest.mark.parametrize("word,reading,expected", KAL_WORDS)
+def test_greenlandic_build_up(word, reading, expected):
+    from agg.kal import summary
+    from kal.fst import KalFST
+    if "kal" not in _cache:
+        _cache["kal"] = KalFST()
+    m, lang = _cache["kal"], LANGUAGES["kal"]
+    steps = build_up(m.analyse(word)[reading][0], lang, m, word=word)
+    assert steps[-1].form == word
+    assert all(s.status in ("verified", "lemma") for s in steps)
+    for s in steps:
+        if s.kind == "word":
+            assert s.form.lower() in [f.lower() for f in m.generate(s.analysis)]
+    assert summary(steps) == expected
+
+
 def test_page_runs_for_each_language(monkeypatch):
-    if not all(models_present(c) for c in WORDS):
-        pytest.skip("Apertium models not downloaded")
+    if not all(models_present(c) for c in WORDS) or not giella.models_present():
+        pytest.skip("Apertium or giella-kal models not downloaded")
     import kal.rag
 
     def no_client():
@@ -71,13 +103,15 @@ def test_page_runs_for_each_language(monkeypatch):
     at.session_state["eb-method"] = "llm"
     at.run()
     assert not at.exception
-    for code in ("khk", "kat", "hun"):
+    for code in ("khk", "kat", "hun", "kal"):
         at.selectbox(key="eb-lang").select(code)
         at.run()
         assert not at.exception, at.exception
         assert any("LLM unavailable" in i.value for i in at.info)
         learner = next(m.value for m in at.markdown if "\n- " in m.value)
         assert learner.startswith("/") and "/ → " in learner.splitlines()[0]
+        if code == "kal":
+            assert "{+vuq}" in learner.splitlines()[0]
 
 
 def test_georgian_verb_steps():

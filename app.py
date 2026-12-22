@@ -59,12 +59,14 @@ PAGES = [
         "the model. Needs an OpenAI API key; the result can be downloaded as Markdown.",
     ),
     (
-        "pages/4_Endings_builder.py", "Endings builder (Hungarian, Mongolian, Georgian)", "🧱",
-        "Splits a Hungarian, Mongolian or Georgian word into its chain of endings and builds it up "
-        "again one ending at a time (*ház* → *házak* → *házaim* → *házaimban*), using Apertium "
-        "transducers. Every step is translated into English (Google Translate, an OpenAI model, or "
+        "pages/4_Endings_builder.py", "Endings builder (Greenlandic, Hungarian, Mongolian, Georgian)", "🧱",
+        "Splits a Greenlandic, Hungarian, Mongolian or Georgian word into its chain of endings and builds "
+        "it up again one ending at a time (*ateq* → *ateqar-* → *ateqarpoq*; *ház* → *házak* → *házaim* → "
+        "*házaimban*), using the giella-kal transducers for Greenlandic and Apertium for the others. "
+        "Greenlandic endings are identified in learner notation (*ateq -QAR {+vuq}*). Every step is translated into English (Google Translate, an OpenAI model, or "
         "both), and Hungarian sound changes are explained (*bot* + *-val* → *bottal*). Hungarian forms "
-        "are checked with a spell checker. Georgian covers nouns only.",
+        "are checked with a spell checker. Georgian verbs are built from their bare form "
+        "(*დაწერ* → *დავწერ* → *დავწერთ*), for 35 regular verbs.",
     ),
 ]
 

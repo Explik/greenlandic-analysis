@@ -55,6 +55,7 @@ class Step:
     status: str = "generated"      # "generated" | "verified" | "corrected" | "unverified"
     notation: str = ""             # the ending in learner notation: "+ak", "-im", "±val"
     translation: str | None = None
+    citation: str | None = None    # a full word standing for a bare stem (ateqar- → ateqarpoq)
 
 
 def parse(analysis: str, lang: Language) -> Parsed:
@@ -253,8 +254,11 @@ def build_up(analysis: str, lang: Language, fst: Morphology, word: str | None = 
     """Steps from the base form to the full word, one ending (or a few merged) at a time.
 
     ``check`` is an optional spell checker; languages with a ``choose`` hook
-    (Hungarian) use it to pick among the generator's forms.
+    (Hungarian) use it to pick among the generator's forms. A language with its own
+    ``build`` hook (Greenlandic) builds the steps itself.
     """
+    if lang.build:
+        return lang.build(analysis, fst, word)
     p = parse(analysis, lang)
     if lang.choose:
         def choose(forms, prev, added):
@@ -374,6 +378,6 @@ def contrast(analysis: str, lang: Language, fst: Morphology) -> tuple[str, list[
 
 
 def supported(analysis: str, lang: Language) -> bool:
-    if lang.pos_supported is None:
+    if lang.build or lang.pos_supported is None:
         return True
     return parse(analysis, lang).pos in lang.pos_supported

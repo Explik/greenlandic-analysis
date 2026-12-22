@@ -13,7 +13,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Callable
 
-from . import hun, kat, khk
+from . import hun, kal, kat, khk
 
 MODELS_DIR = Path(__file__).resolve().parent.parent / "models" / "apertium"
 
@@ -53,6 +53,9 @@ class Language:
     adjust: Callable | None = None                  # steps -> steps, before endings are computed
     contrast: Callable | None = None                # analysis -> (label, opposite analysis): явсан ↔ яваагүй
     prefixes: bool = False                          # endings may be prefixes or infixes (Georgian ვ-)
+    build: Callable | None = None                   # (analysis, fst, word) -> steps: replaces the slot algorithm
+    engine: str = "apertium"                        # "apertium" or "giella" (the GiellaLT Greenlandic transducers)
+    summary: Callable | None = None                 # steps -> learner line, in place of build.notation
 
     @property
     def model_dir(self) -> Path:
@@ -231,4 +234,24 @@ GEORGIAN = Language(
          "subject agreement only; other verbs are not in the Apertium dictionary.",
 )
 
-LANGUAGES: dict[str, Language] = {lang.code: lang for lang in (HUNGARIAN, MONGOLIAN, GEORGIAN)}
+# --------------------------------------------------------------------------
+# Greenlandic (giella-kal): steps from kal.breakdown, endings from kal.underlying
+# --------------------------------------------------------------------------
+
+GREENLANDIC = Language(
+    code="kal",
+    name="Greenlandic",
+    translate_code="kl",
+    head_tags=frozenset(),
+    slots={},
+    surface={},
+    glosses={},
+    build=kal.build,
+    summary=kal.summary,
+    engine="giella",
+    note="Greenlandic: derivational affixes (-QAR have, +TIP make, -SSA will …) are added one at a "
+         "time, then the inflectional ending and any clitics. Endings are identified from the "
+         "giella-kal lexicons: {+vuq} is an ending whose shape depends on the stem.",
+)
+
+LANGUAGES: dict[str, Language] = {lang.code: lang for lang in (GREENLANDIC, HUNGARIAN, MONGOLIAN, GEORGIAN)}

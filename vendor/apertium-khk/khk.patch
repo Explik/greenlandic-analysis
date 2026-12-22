@@ -1,5 +1,5 @@
 diff --git a/apertium-khk.khk.lexc b/apertium-khk.khk.lexc
-index 1d50b16..638ea49 100644
+index 1d50b16..fb71f37 100644
 --- a/apertium-khk.khk.lexc
 +++ b/apertium-khk.khk.lexc
 @@ -68,6 +68,7 @@ Multichar_Symbols
@@ -18,15 +18,16 @@ index 1d50b16..638ea49 100644
  
  !! Derivation
  %<caus%>      ! Causative
-@@ -135,6 +137,7 @@ Multichar_Symbols
+@@ -135,6 +137,8 @@ Multichar_Symbols
  %<ger%>       ! future gerund
  %<ger_imp%>   ! imperfective gerund
  %<ger_prf%>   ! perfective gerund
 +%<ger_impf%>  ! imperfective verbal noun -аа: яваа, ирээ, байгаа
++%<lik%>       ! likelihood -лгүй: байлгүй, явалгүй "likely to be / go"
  
  !!! Participles
  
-@@ -187,6 +190,9 @@ Multichar_Symbols
+@@ -187,6 +191,9 @@ Multichar_Symbols
  %{ъ%}         ! blocks voicing assimilation, mostly of Д for "irregular" locatives and Ж irregular verbal adverbs
  %{Ж%}
  %{Р%}
@@ -36,7 +37,7 @@ index 1d50b16..638ea49 100644
  
  %>            ! Morpheme boundary
  !%             ! Space
-@@ -215,6 +221,10 @@ Numbers ;
+@@ -215,6 +222,10 @@ Numbers ;
  Particles ;     ! UGH
  ProperNouns ;
  Punctuation ;
@@ -47,7 +48,7 @@ index 1d50b16..638ea49 100644
  
  
  LEXICON Clit-Qst
-@@ -259,8 +269,21 @@ LEXICON Cases-Normal
+@@ -259,8 +270,21 @@ LEXICON Cases-Normal
  
  %<gens%>:%>%{а%}н # ;
  
@@ -69,7 +70,7 @@ index 1d50b16..638ea49 100644
  
  LEXICON Cases-ExtraN
  
-@@ -275,8 +298,8 @@ LEXICON Cases-ExtraN
+@@ -275,8 +299,8 @@ LEXICON Cases-ExtraN
  %<abl%>:%>%{Н%}%{А1%}%{А2%}с Clit ;
  %<abl%>%<refl%>:%>%{Н%}%{А1%}%{А2%}с%>%{А1%}%{А2%} Clit ;
  
@@ -80,7 +81,7 @@ index 1d50b16..638ea49 100644
  
  %<dat%>:%>%{а%}%{Н%}д Clit ;               ! (with exceptional forms in т)
  %<dat%>%<refl%>:%>%{Н%}д%{А1%}%{А2%} Clit ;  ! (with exceptional forms in т)
-@@ -285,6 +308,9 @@ LEXICON Cases-ExtraN
+@@ -285,6 +309,9 @@ LEXICON Cases-ExtraN
  
  %<gens%>:%>%{а%}н # ;
  
@@ -90,7 +91,7 @@ index 1d50b16..638ea49 100644
  %<dir%>:%>% %{Р%}%{У%}%{У%} Clit ;
  
  LEXICON PrnInfl
-@@ -340,40 +366,104 @@ LEXICON NP-TOP
+@@ -340,40 +367,105 @@ LEXICON NP-TOP
  
  LEXICON Vinfl-Common
  
@@ -125,6 +126,7 @@ index 1d50b16..638ea49 100644
 +%<gna_imp%>:%>%{а%}н # ;
 +%<gna_prf%>:%>%{г%}%{А1%}%{А2%}д # ;
 +%<ger_impf%>:%>%{г%}%{А1%}%{А2%} Cases-Impf ;  ! imperfective verbal noun: яваа, ирээ, гараа, байгаа
++%<lik%>:%>%{а%}лгүй Clit ;                    ! likelihood: байлгүй, явалгүй (the -х of явах replaced)
 +%<imp%>:%>%{г%}%{А1%}%{А2%}р%{А%}й # ;     ! simple imperative
 +%<sug%>:%>%{г%}%{А1%}%{А2%}ч # ;           ! suggestion
  
@@ -210,7 +212,7 @@ index 1d50b16..638ea49 100644
  
  LEXICON Pronouns
  
-@@ -495,6 +585,13 @@ LEXICON Adv
+@@ -495,6 +587,13 @@ LEXICON Adv
  
  %<adv%>: # ;
  
@@ -224,7 +226,7 @@ index 1d50b16..638ea49 100644
  
  LEXICON Nouns
  
-@@ -833,33 +930,35 @@ LEXICON Verbs
+@@ -833,33 +932,35 @@ LEXICON Verbs
  тэг:тэг Vinfl-IV ; ! "do such"
  ингэ:ингэ Vinfl-IV ; ! "do thus" ! FIXME: with э?
  барь:барь Vinfl-TV ; ! "grab"
@@ -267,7 +269,7 @@ index 1d50b16..638ea49 100644
  сонго:сонго Vinfl-TV ; ! "choose"
  ойлго:ойлго Vinfl-TV ; ! "understand"
  бүтээ:бүтээ Vinfl-TV ; ! "create"  ! Use/MT
-@@ -867,8 +966,8 @@ LEXICON Verbs
+@@ -867,8 +968,8 @@ LEXICON Verbs
  мэд:мэд Vinfl-TV ; ! "know"
  хэмээ:хэмээ Vinfl-TV ; ! "say (literary)"
  суу:суу Vinfl-IV ; ! "sit"
@@ -278,7 +280,7 @@ index 1d50b16..638ea49 100644
  бий% бол:бий% бол Vinfl-IV ; ! "come into being"
  хуур:хуур Vinfl-TV ; ! "fry"
  хорь:хорь Vinfl-TV ; ! "suppress"
-@@ -911,9 +1010,9 @@ LEXICON Verbs
+@@ -911,9 +1012,9 @@ LEXICON Verbs
  уйл:уйл Vinfl-IV ; ! "cry"
  оль:оль Vinfl-TV ; ! "gore"
  уль:уль Vinfl-IV ; ! "yawn, wail, moan"
@@ -291,7 +293,7 @@ index 1d50b16..638ea49 100644
  сэргийлэх:сэргийл Vinfl-IV ; ! "be cautious, guard against, prevent"
  асуу:асуу Vinfl-TV ; ! "ask"
  
-@@ -965,6 +1064,12 @@ LEXICON Postadverbs
+@@ -965,6 +1066,12 @@ LEXICON Postadverbs
  
  LEXICON Adverbs
  
@@ -304,7 +306,7 @@ index 1d50b16..638ea49 100644
  сайн:сайн Adv ; ! "well"
  их:их Adv ; ! "very"
  тун:тун Adv ; ! "very"
-@@ -1045,6 +1150,10 @@ LEXICON Particles
+@@ -1045,6 +1152,10 @@ LEXICON Particles
  
  бүү%<imp%>%<neg%>:бүү # ;   ! negative imperative particle ≈ "don't ___ !"
  шүү%<mod_ass%>:шүү # ;      ! assertive modal particle

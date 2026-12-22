@@ -42,6 +42,8 @@ with `khk.patch` applied and the stems of `extra.lexc` added.
   *ирээ*, *гараа*, with the linking г after a long vowel (*байгаа*, *суугаа*). It takes the nominative,
   accusative, genitive, ablative, instrumental and comitative and the reflexive (*яваагаас*, *байгааг*,
   *яваагаа*), but not the dative, whose ‑аад would be the perfective converb.
+* **‑лгүй** (`<lik>`, "likely to be" at the end of a sentence, otherwise "without being"), missing upstream: the infinitive with its ‑х replaced,
+  *байх* → *байлгүй*, *явах* → *явалгүй*, *идэх* → *идэлгүй*, *амрах* → *амралгүй*.
 * **Instrumental of hidden‑н nouns** has no н: *нараар*, *шүдээр*, *алгаар* (were *нарнаар* …).
 * **The infinitive before a case ending** keeps its vowel after a consonant stem: *явахаас*,
   *үзэхийг*, *болохоос* (were *явхаас*, *үзхийг* …).

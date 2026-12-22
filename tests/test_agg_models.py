@@ -202,6 +202,9 @@ def test_mongolian_patched_forms():
                            # the definite past -в is one ending on the stem, not built on -сан
                            ("авав", "/ав +ав/ → авав"), ("болов", "/бол +ов/ → болов"), ("байв", "/бай +в/ → байв"),
                            ("байцгаав", "/бай +цгаа +в/ → байцгаав"),
+                           # the likelihood -лгүй takes the place of the infinitive's -х (байх → байлгүй)
+                           ("байлгүй", "/бай +лгүй/ → байлгүй"), ("явалгүй", "/яв +алгүй/ → явалгүй"),
+                           ("идэлгүй", "/ид +элгүй/ → идэлгүй"), ("байцгаалгүй", "/бай +цгаа +лгүй/ → байцгаалгүй"),
                            ("байцгаахгүй", "/бай +цгаа +х +гүй/ → байцгаахгүй"),
                            ("байцгаагаагүй", "/бай +цгаа +гаагүй/ → байцгаагаагүй"),
                            ("явна", "/яв +на/ → явна"), ("ярина", "/ярь -ина/ → ярина")]:
@@ -221,6 +224,8 @@ def test_mongolian_patched_forms():
     assert steps[0].analysis == "нэр<n><nom>" and "verb-forming" in steps[1].gloss
     steps = build_up(m.analyse("авав")[0][0], lang, m, word="авав")
     assert [s.form for s in steps] == ["ав-", "авав"] and "definite past" in steps[1].gloss
+    steps = build_up(m.analyse("байлгүй")[0][0], lang, m, word="байлгүй")
+    assert [s.form for s in steps] == ["бай-", "байлгүй"] and "likely to" in steps[1].gloss and "without" in steps[1].gloss
     assert "уу<qst>" in [a for a, _ in m.analyse("уу")]
     assert m.generate("бол<v><iv><aor>") == ["болно"]      # unpatched: болна
     assert m.generate("нар<n><ins>") == ["нараар"]         # hidden н: unpatched нарнаар

@@ -148,7 +148,7 @@ _khk_verb = [
     slot("neg", "neg", anchor=True),     # fused with the past (яв +аагүй); the present-future is
                                          # split by khk.adjust: яв +ах +гүй
     slot("form", "past aor evid hab imp sug vol gna gna_cnd gna_imp gna_prf gna_until "
-                 "ger ger_imp ger_prf ger_impf ifi infm", anchor=True),
+                 "ger ger_imp ger_prf ger_impf lik ifi infm", anchor=True),
     slot("case", _KHK_CASES, "nom"),
 ]
 
@@ -163,6 +163,7 @@ KHK_GLOSSES = {
     "gna_prf": "perfective converb: having done", "der_la": "verb-forming suffix: makes a verb of the noun or adjective", "gna_until": "converb: until",
     "ger": "participle", "ger_imp": "habitual participle: (who) usually does", "ger_prf": "perfective participle: (who) did",
     "ger_impf": "imperfective verbal noun: (who) is doing",
+    "lik": "-лгүй: likely to (be, do); without (being, doing)",
     "ifi": "witnessed past", "subst": "used as a noun",
     "pers": "personal pronoun", "p1": "1st person", "p2": "2nd person", "p3": "3rd person",
     "sg": "singular", "frm": "formal",

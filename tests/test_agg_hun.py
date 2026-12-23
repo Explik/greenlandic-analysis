@@ -253,3 +253,29 @@ def test_mood_and_person_ending_are_one_step():
     assert steps[1].tags_added == ["<subj>", "<p1>", "<pl>", "<def>"]
     steps = build_up("olvas<vblex><cond><p1><sg>", HUNGARIAN, gen, word="olvasnék")
     assert notation(steps) == "/olvas +nék/ → olvasnék"
+
+
+class NounMorph(FakeMorph):
+    def __init__(self, table, nouns):
+        super().__init__(table)
+        self.nouns = nouns
+
+    def analyse(self, word):
+        return [(f"{word}<n><sg><nom>", 0.0)] if word in self.nouns else []
+
+
+def test_verb_in_l_starts_from_its_noun():
+    from agg.build import notation
+    gen = NounMorph({"ebédel<vblex><inf>": ["ebédelni"]}, {"ebéd"})
+    steps = build_up("ebédel<vblex><inf>", HUNGARIAN, gen, word="ebédelni")
+    assert notation(steps) == "/ebéd +el +ni/ → ebédelni"
+    assert [s.form for s in steps] == ["ebéd", "ebédel-", "ebédelni"]
+    assert steps[1].tags_added == ["<der_l>"] and steps[1].kind == "stem"
+    assert "verb-forming" in steps[1].gloss
+
+
+def test_verb_in_l_untouched_without_a_noun_or_with_the_wrong_linking_vowel():
+    from agg.build import notation
+    gen = NounMorph({"figyel<vblex><inf>": ["figyelni"], "számel<vblex><inf>": ["számelni"]}, {"szám"})
+    assert notation(build_up("figyel<vblex><inf>", HUNGARIAN, gen, word="figyelni")) == "/figyel +ni/ → figyelni"
+    assert notation(build_up("számel<vblex><inf>", HUNGARIAN, gen, word="számelni")) == "/számel +ni/ → számelni"

@@ -383,3 +383,41 @@ def _merge_person_steps(steps: list, Step) -> list:
     final = steps[-1]
     tags = [t for s in steps[j:] for t in s.tags_added]
     return steps[:j] + [Step(final.form, final.analysis, tags, status=final.status)]
+
+
+DER_L = "<der_l>"   # not an Apertium tag: the verb-forming -l (-el/-ol/-öl) of a verb such as ebédel
+_LINKING = {"back": "o", "front": "e", "rounded": "ö"}
+
+
+def _noun_reading(fst, root: str) -> str | None:
+    """The analyser's reading of ``root`` as a noun or adjective in the nominative singular."""
+    readings = [a for a, _ in fst.analyse(root) if a.split("<", 1)[0] == root]
+    return next((a for a in readings if a.endswith("<n><sg><nom>") or a == f"{root}<adj>"
+                 or a.endswith("<adj><sg><nom>")), None)
+
+
+def derive(steps: list, fst) -> list:
+    """A verb made from a noun with -l starts from that noun: ebéd → ebédel → ebédelni.
+
+    Apertium lists such verbs whole (ebédel<vblex>), so the noun goes in front when the verb is
+    the noun plus a linking vowel that follows its harmony and -l (ebéd +el, szám +ol, ének +el)
+    and the analyser reads that noun. The verb's step then adds the suffix.
+    """
+    from .build import Step   # build imports profiles, which imports this module
+
+    first = steps[0] if steps else None
+    if first is None or "<vblex>" not in first.analysis:
+        return steps
+    stem = first.form.rstrip("-")
+    lemma = first.analysis.split("<", 1)[0]
+    if stem.lower() != lemma.lower() or len(stem) < 5 or not stem.endswith("l"):
+        return steps
+    root = stem[:-2]
+    if stem[-2] != _LINKING[harmony(root)] or final_consonant(root) is None:
+        return steps
+    reading = _noun_reading(fst, root)
+    if reading is None:
+        return steps
+    verb = Step(first.form, first.analysis, [DER_L] + first.tags_added, kind=first.kind,
+                status=first.status, note=first.note)
+    return [Step(root, reading, [], status="lemma"), verb] + steps[1:]

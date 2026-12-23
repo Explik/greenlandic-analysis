@@ -103,7 +103,8 @@ HUN_GLOSSES = {
     "px2pl": "your (pl.)", "px3pl": "their",
     "comp": "comparative: -er", "pot": "potential: can, may (-hat/-het)",
     "past": "past tense", "cond": "conditional: would", "subj": "subjunctive / imperative",
-    "imp": "imperative", "inf": "infinitive: to …", "def": "definite conjugation (a definite object)",
+    "imp": "imperative", "inf": "infinitive: to …",
+    "der_l": "verb-forming suffix: makes a verb of the noun (ebéd lunch → ebédel have lunch)", "def": "definite conjugation (a definite object)",
     "p1": "1st person", "p2": "2nd person", "p3": "3rd person",
 }
 
@@ -127,6 +128,7 @@ HUNGARIAN = Language(
     alternant=hun.alternant,
     base_candidates=hun.base_candidates,
     adjust=hun.adjust,
+    derive=hun.derive,
     like=hun.LIKE,
     vowels=frozenset(hun.VOWELS),
     note="Forms are checked with the Hungarian Hunspell dictionary; Apertium's Hungarian "

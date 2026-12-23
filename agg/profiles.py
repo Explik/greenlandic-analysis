@@ -58,6 +58,7 @@ class Language:
     build: Callable | None = None                   # (analysis, fst, word) -> steps: replaces the slot algorithm
     engine: str = "apertium"                        # "apertium" or "giella" (the GiellaLT Greenlandic transducers)
     summary: Callable | None = None                 # steps -> learner line, in place of build.notation
+    like: dict[str, str] = field(default_factory=dict)  # lemma -> donor whose paradigm it follows (kedd -> tett)
 
     @property
     def model_dir(self) -> Path:
@@ -126,6 +127,7 @@ HUNGARIAN = Language(
     alternant=hun.alternant,
     base_candidates=hun.base_candidates,
     adjust=hun.adjust,
+    like=hun.LIKE,
     vowels=frozenset(hun.VOWELS),
     note="Forms are checked with the Hungarian Hunspell dictionary; Apertium's Hungarian "
          "paradigms give some wrong forms (e.g. *botkal* for *bottal*).",

@@ -24,6 +24,11 @@ FAMILIES = {
     "abl": ("tól", "től"), "all": ("hoz", "hez", "höz"), "sub": ("ra", "re"), "del": ("ról", "ről"),
     "dat": ("nak", "nek"), "ins": ("val", "vel"), "tra": ("vá", "vé"),
 }
+# Lemmas apertium-hun files under the wrong paradigm, each with a donor that inflects as it should.
+# kedd "Tuesday" is in a front-rounded one: it gives *keddöt*, reads keddig as instrumental and has
+# no superessive. Inflected like tett "deed": keddet, kedden, keddel, keddek.
+LIKE = {"kedd": "tett"}
+
 V_ENDINGS = {"ins": ("val", "vel"), "tra": ("vá", "vé")}
 
 

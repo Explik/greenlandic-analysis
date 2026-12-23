@@ -44,6 +44,17 @@ def test_apertium_morph_lowercase_fallback_and_marked_forms(tmp_path):
     assert m.generate("cat<n><pl>") == ["cats"]
 
 
+def test_apertium_morph_lemma_inflected_like_a_donor():
+    # "cot" is in the dictionary under a wrong paradigm (a verb only); it inflects like "cat"
+    analyser = ANALYSER + ["0\t7\tc\tc", "7\t8\to\to", "8\t9\tt\tt", "9\t10\t@0@\t<vblex>", "10"]
+    m = ApertiumMorph(AttFST.from_lines(analyser), AttFST.from_lines(GENERATOR), like={"cot": "cat"})
+    assert m.analyse("cot") == [("cot<n><sg>", 0.0)]
+    assert m.analyse("Cots") == [("cot<n><pl>", 0.0)]
+    assert m.analyse("cats") == [("cat<n><pl>", 0.0)]
+    assert m.generate("cot<n><pl>") == ["cots"]
+    assert m.generate("cat<n><pl>") == ["cats"]
+
+
 def test_epsilon_loop_terminates():
     fst = AttFST.from_lines(["0\t0\t@0@\t@0@", "0\t1\ta\tb", "1"])
     assert fst.lookup("a") == ["b"]

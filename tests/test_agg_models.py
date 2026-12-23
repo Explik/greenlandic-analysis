@@ -35,7 +35,7 @@ _cache = {}
 
 def morph(code):
     if code not in _cache:
-        _cache[code] = ApertiumMorph.load(LANGUAGES[code].model_dir)
+        _cache[code] = ApertiumMorph.load(LANGUAGES[code].model_dir, LANGUAGES[code].like)
     return _cache[code]
 
 
@@ -151,6 +151,15 @@ def test_georgian_patched_paradigm():
     assert not m.analyse("უყვარს")                                                # indirect verbs: not covered
 
 
+def test_hungarian_lemma_inflected_like_a_donor():
+    if not models_present("hun"):
+        pytest.skip("apertium-hun not downloaded")
+    m = morph("hun")
+    assert m.analyse("kedden") == [("kedd<n><sg><ses>", 0.0)]    # upstream: no analysis
+    assert m.generate("kedd<n><sg><acc>") == ["keddet"]          # upstream: keddöt
+    assert m.analyse("tetten") == [("tett<n><sg><ses>", 0.0)]    # the donor is unchanged
+
+
 def test_hungarian_stem_changes_in_notation():
     if not models_present("hun"):
         pytest.skip("apertium-hun not downloaded")
@@ -164,7 +173,9 @@ def test_hungarian_stem_changes_in_notation():
                            ("olvasom", "/olvas +om/ → olvasom"), ("ültetem", "/ültet +em/ → ültetem"),
                            ("olvasunk", "/olvas +unk/ → olvasunk"), ("olvasson", "/olvas ±jon/ → olvasson"),
                            ("olvassunk", "/olvas ±junk/ → olvassunk"), ("várjon", "/vár +jon/ → várjon"),
-                           ("olvasnék", "/olvas +nék/ → olvasnék")]:
+                           ("olvasnék", "/olvas +nék/ → olvasnék"),
+                           ("kedden", "/kedd +en/ → kedden"), ("keddet", "/kedd +et/ → keddet"),
+                           ("keddel", "/kedd ±vel/ → keddel")]:
         steps = build_up(m.analyse(word)[0][0], lang, m, word=word, check=check)
         assert notation(steps) == expected
 

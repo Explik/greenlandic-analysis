@@ -100,25 +100,41 @@ _BAD = re.compile(r"[#@]")
 class ApertiumMorph:
     """Analyser + generator pair with the ``analyse`` / ``generate`` interface of ``KalFST``."""
 
-    def __init__(self, analyser: AttFST, generator: AttFST):
+    def __init__(self, analyser: AttFST, generator: AttFST, like: dict[str, str] | None = None):
         self.analyser = analyser
         self.generator = generator
+        # lemma -> donor lemma whose paradigm it follows, for a lemma the dictionary inflects wrongly
+        # (Hungarian kedd -> tett): its own readings are dropped and the donor's are used, respelled
+        self.like = dict(like or {})
 
     @classmethod
-    def load(cls, model_dir: str | Path) -> "ApertiumMorph":
+    def load(cls, model_dir: str | Path, like: dict[str, str] | None = None) -> "ApertiumMorph":
         d = Path(model_dir)
-        return cls(AttFST(d / "analyser.att.gz"), AttFST(d / "generator.att.gz"))
+        return cls(AttFST(d / "analyser.att.gz"), AttFST(d / "generator.att.gz"), like)
+
+    def _lookup(self, word: str) -> list[str]:
+        results = [r for r in self.analyser.lookup(word) if r.split("<", 1)[0] not in self.like]
+        for lemma, donor in self.like.items():
+            if word.startswith(lemma):
+                results += [lemma + r[len(donor):] for r in self.analyser.lookup(donor + word[len(lemma):])
+                            if r.startswith(donor + "<")]
+        return results
 
     def analyse(self, word: str) -> list[tuple[str, float]]:
         word = word.strip()
         if not word:
             return []
-        results = self.analyser.lookup(word)
+        results = self._lookup(word)
         if not results and word != word.lower():
-            results = self.analyser.lookup(word.lower())
+            results = self._lookup(word.lower())
         return [(r, 0.0) for r in dict.fromkeys(results) if r and not r.startswith("@")]
 
     def generate(self, analysis: str) -> list[str]:
+        lemma = analysis.split("<", 1)[0]
+        if lemma in self.like:
+            donor = self.like[lemma]
+            return [lemma + f[len(donor):] for f in self.generate(donor + analysis[len(lemma):])
+                    if f.startswith(donor)]
         # "~" marks a form the post-generator would adjust (Hungarian a/az): keep the plain form
         forms = (f.replace("~", "") for f in self.generator.lookup(analysis) if f and not _BAD.search(f))
         return list(dict.fromkeys(f for f in forms if f))

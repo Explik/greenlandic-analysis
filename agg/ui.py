@@ -32,7 +32,7 @@ def get_morph(code: str) -> ApertiumMorph | KalFST:
         with st.spinner(f"Downloading the Apertium {LANGUAGES[code].name} transducers (first run only) …"):
             download_models([code], log=lambda *_: None)
     with st.spinner("Loading transducers …"):
-        return ApertiumMorph.load(LANGUAGES[code].model_dir)
+        return ApertiumMorph.load(LANGUAGES[code].model_dir, LANGUAGES[code].like)
 
 
 @st.cache_resource(show_spinner=False)

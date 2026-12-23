@@ -192,6 +192,18 @@ def test_present_tense_person_ending_is_one_step():
     assert steps[1].ending == "-om"
 
 
+def test_verb_base_is_the_lemma_when_the_generator_gives_another_form():
+    from agg.build import notation
+    gen = FakeMorph({                                  # Apertium: megy → men
+        "megy<vblex><pri><p3><sg>": ["men"],
+        "megy<vblex><pri><p1><pl>": ["megyünk"],
+    })
+    steps = build_up("megy<vblex><pri><p1><pl>", HUNGARIAN, gen, word="megyünk")
+    assert [s.form for s in steps] == ["megy", "megyünk"]
+    assert notation(steps) == "/megy +ünk/ → megyünk"
+    assert steps[1].note == ""
+
+
 def test_person_steps_after_a_derivation_are_merged_but_the_derivation_stays():
     from agg.build import notation
     gen = FakeMorph({

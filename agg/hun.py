@@ -314,6 +314,7 @@ def adjust(steps: list) -> list:
     """
     from .build import Step   # build imports profiles, which imports this module
 
+    steps = _verb_base_is_lemma(steps)
     steps = _merge_plural_possessor(steps, Step)
     steps = _merge_person_steps(steps, Step)
     mood = next((i for i, s in enumerate(steps) if {"<cond>", "<subj>", "<imp>"} & set(s.tags_added)), None)
@@ -335,6 +336,23 @@ def adjust(steps: list) -> list:
         Step(stem + "-", past.analysis, past.tags_added, kind="stem", status="lemma", note=note),
         Step(final.form, final.analysis, rest, status=final.status),
     ]
+
+
+def _verb_base_is_lemma(steps: list) -> list:
+    """A verb's base form is its dictionary form, the 3rd person singular present.
+
+    Apertium generates *men* for megy<vblex><pri><p3><sg> (and reads *megy* as 2nd
+    person), which would give /men -gyünk/ → megyünk; with the lemma it is /megy +ünk/.
+    """
+    if not steps:
+        return steps
+    base = steps[0]
+    lemma = base.analysis.split("<", 1)[0]
+    if (base.kind == "word" and "<vblex>" in base.analysis
+            and all(t in base.analysis for t in ("<pri>", "<p3>", "<sg>")) and "<def>" not in base.analysis
+            and lemma and base.form.lower() != lemma.lower()):
+        base.form = lemma
+    return steps
 
 
 def _merge_plural_possessor(steps: list, Step) -> list:

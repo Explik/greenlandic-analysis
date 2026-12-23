@@ -108,3 +108,13 @@ def test_read_bin_and_convert(tmp_path):
     fst = AttFST(tmp_path / "x.att.gz")
     assert fst.lookup("ab") == ["ab<n>"]
     assert fst.lookup("abs") == ["ab<n><pl>"]
+
+
+def test_apertium_morph_reads_a_preverb_on_a_known_verb():
+    # "hoz" is a verb; "elhoz" is not in the dictionary
+    lines = ["0\t1\th\th", "1\t2\to\to", "2\t3\tz\tz", "3\t4\t@0@\t<vblex>", "4"]
+    gen = ["0\t1\th\th", "1\t2\to\to", "2\t3\tz\tz", "3\t4\t<vblex>\t@0@", "4"]
+    m = ApertiumMorph(AttFST.from_lines(lines), AttFST.from_lines(gen), preverbs=("el",))
+    assert m.analyse("elhoz") == [("elhoz<vblex>", 0.0)]
+    assert m.generate("elhoz<vblex>") == ["elhoz"]
+    assert m.analyse("elxyz") == []

@@ -29,6 +29,22 @@ FAMILIES = {
 # no superessive. Inflected like tett "deed": keddet, kedden, keddel, keddek.
 LIKE = {"kedd": "tett"}
 
+# Preverbs (igekötők), written onto the verb: el + hoz → elhoz "bring away". Apertium lists only
+# some prefixed verbs (elmegy, megír); the others are read as the preverb on the verb it has.
+PREVERBS = {
+    "el": "away, off", "meg": "completed action (perfective)", "fel": "up", "föl": "up",
+    "le": "down", "ki": "out", "be": "in, into", "át": "across, over", "rá": "onto",
+    "vissza": "back", "össze": "together", "szét": "apart", "haza": "home", "oda": "there",
+    "ide": "here", "hozzá": "to it, in addition", "körül": "around", "végig": "all along, through",
+    "keresztül": "across, through", "fölé": "above", "alá": "under", "elő": "forth, out",
+    "hátra": "backwards", "előre": "forward", "tovább": "further, on", "abba": "stopping",
+}
+# Nouns that end like a compound but are not one (tan + ár is not tanár)
+NOT_COMPOUND = {"szerelem", "vendég", "szakács"}
+SHORT_TAILS = {"nő"}     # second words of two letters that do make compounds (barát + nő); others not
+# Verbs that begin like a preverb on another verb but are not made that way (fel + ejt is not felejt)
+NOT_PREVERB = {"felejt", "beszél", "felel", "kiabál", "kíván", "lehet", "rámol", "elemez"}
+
 V_ENDINGS = {"ins": ("val", "vel"), "tra": ("vá", "vé")}
 
 
@@ -320,6 +336,7 @@ def adjust(steps: list) -> list:
     from .build import Step   # build imports profiles, which imports this module
 
     steps = _verb_base_is_lemma(steps)
+    steps = _verb_px_is_person(steps)
     steps = _merge_plural_possessor(steps, Step)
     steps = _merge_person_steps(steps, Step)
     mood = next((i for i, s in enumerate(steps) if {"<cond>", "<subj>", "<imp>"} & set(s.tags_added)), None)
@@ -341,6 +358,18 @@ def adjust(steps: list) -> list:
         Step(stem + "-", past.analysis, past.tags_added, kind="stem", status="lemma", note=note),
         Step(final.form, final.analysis, rest, status=final.status),
     ]
+
+
+VERB_PX = {f"<px{p}{n}>": [f"<p{p}>", f"<{n}>", "<def>"] for p in "123" for n in ("sg", "pl")}
+
+
+def _verb_px_is_person(steps: list) -> list:
+    """Apertium tags the potential's person ending as a possessive: hozhatom is hoz<vblex><pot><px1sg>.
+    On a verb it is the definite person ending (1st person singular, definite), not "my"."""
+    for s in steps:
+        if "<vblex>" in s.analysis and any(t in VERB_PX for t in s.tags_added):
+            s.tags_added = [u for t in s.tags_added for u in VERB_PX.get(t, [t])]
+    return steps
 
 
 def _verb_base_is_lemma(steps: list) -> list:
@@ -399,14 +428,20 @@ def _noun_reading(fst, root: str) -> str | None:
 def derive(steps: list, fst) -> list:
     """A verb made from a noun with -l starts from that noun: ebéd → ebédel → ebédelni.
 
+    Before that a verb with a preverb starts from the bare verb (hoz → elhoz) and a compound noun
+    from its first word (barát → barátnő): see _preverb_split and _compound_split.
+
     Apertium lists such verbs whole (ebédel<vblex>), so the noun goes in front when the verb is
     the noun plus a linking vowel that follows its harmony and -l (ebéd +el, szám +ol, ének +el)
     and the analyser reads that noun. The verb's step then adds the suffix.
     """
     from .build import Step   # build imports profiles, which imports this module
 
-    first = steps[0] if steps else None
-    if first is None or "<vblex>" not in first.analysis:
+    if not steps:
+        return steps
+    steps = _compound_split(_preverb_split(steps, fst), fst)
+    first = steps[0]
+    if "<vblex>" not in first.analysis:
         return steps
     stem = first.form.rstrip("-")
     lemma = first.analysis.split("<", 1)[0]
@@ -421,3 +456,65 @@ def derive(steps: list, fst) -> list:
     verb = Step(first.form, first.analysis, [DER_L] + first.tags_added, kind=first.kind,
                 status=first.status, note=first.note)
     return [Step(root, reading, [], status="lemma"), verb] + steps[1:]
+
+
+PRV = "<prv_{}>"    # not an Apertium tag: a preverb written onto the verb, <prv_el> for el-
+CMP = "<cmp>"       # not an Apertium tag: the second word of a compound (barát + nő)
+
+
+def _verb_reading(fst, verb: str) -> str | None:
+    readings = [a for a, _ in fst.analyse(verb) if a.split("<", 1)[0] == verb and "<vblex>" in a]
+    return next((a for a in readings if a.endswith("<pri><p3><sg>")), readings[0] if readings else None)
+
+
+def _preverb_split(steps: list, fst) -> list:
+    """A verb with a preverb starts from the bare verb: hoz → elhoz (el+) → elhozhat → elhozhatom."""
+    from .build import Step
+
+    first = steps[0]
+    lemma = first.analysis.split("<", 1)[0]
+    if "<vblex>" not in first.analysis or lemma.lower() in NOT_PREVERB:
+        return steps
+    for p in sorted(PREVERBS, key=len, reverse=True):
+        verb = lemma[len(p):]
+        if not lemma.startswith(p) or len(verb) < 2 or not first.form.startswith(p):
+            continue
+        if _verb_reading(fst, verb) is None:
+            continue
+        head = first.analysis[len(lemma):]
+        base = Step(first.form[len(p):], verb + head, [], kind=first.kind, status="lemma")
+        prefixed = Step(first.form, first.analysis, [PRV.format(p)] + first.tags_added, kind=first.kind,
+                        status=first.status, note=first.note)
+        return [base, prefixed] + steps[1:]
+    return steps
+
+
+def _compound_split(steps: list, fst) -> list:
+    """A compound noun starts from its first word: barát → barátnő (+nő).
+
+    Both words must be read by the analyser as nouns (the first may be an adjective): the first
+    of at least three letters, the second too unless it is in SHORT_TAILS (nő). The longest first
+    word is tried first; NOT_COMPOUND lists nouns that only look like compounds (szer + elem).
+    """
+    from .build import Step
+
+    first = steps[0]
+    lemma = first.analysis.split("<", 1)[0]
+    if (first.kind != "word" or not first.analysis.startswith(lemma + "<n>") or first.form != lemma
+            or lemma.lower() in NOT_COMPOUND):
+        return steps
+    for i in range(len(lemma) - 2, 2, -1):
+        head, tail = lemma[:i], lemma[i:]
+        if head[-1] == tail[0] and len(head) > 1 and head[-2] == head[-1]:
+            continue                                   # a long consonant is not split
+        if len(tail) < 3 and tail not in SHORT_TAILS:
+            continue
+        if _noun_reading(fst, tail) is None or not tail.isalpha():
+            continue
+        reading = _noun_reading(fst, head)
+        if reading is None:
+            continue
+        compound = Step(first.form, first.analysis, [CMP] + first.tags_added, status=first.status,
+                        note=f"compound: {head} + {tail}")
+        return [Step(head, reading, [], status="lemma"), compound] + steps[1:]
+    return steps

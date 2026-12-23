@@ -184,6 +184,8 @@ def ending(prev: str, cur: str, strip: str = "", prefixes: bool = False) -> tupl
         stripped = True
     if cur.lower().startswith(prev.lower()):
         return "-" + cur[len(prev):], stripped
+    if len(cur) > len(prev) and cur.lower().endswith(prev.lower()):    # a prefix: hoz → elhoz
+        return cur[: len(cur) - len(prev)] + "-", stripped
     k = _common_prefix(prev, cur)
     return f"-{prev[k:]} → -{cur[k:]}", stripped
 
@@ -206,6 +208,8 @@ def notation_ending(prev: str, cur: str, lang: Language, added: list[str], strip
     p, c = prev.lower(), cur.lower()
     if c.startswith(p):
         return "+" + cur[len(prev):]
+    if p and len(c) > len(p) and c.endswith(p):          # a prefix, shown before the base: /el+ hoz/
+        return cur[: len(cur) - len(prev)] + "+"
     alt = lang.alternant(prev, cur) if lang.alternant else None
     if alt:                       # the ending is added as is; only the stem changed (kéz → kez+ek)
         return "+" + cur[len(alt):]
@@ -216,10 +220,15 @@ def notation_ending(prev: str, cur: str, lang: Language, added: list[str], strip
 
 
 def notation(steps: list[Step]) -> str:
-    """``/ház +aim +ban/ → házaimban``: the base form, its endings, the word."""
+    """``/ház +aim +ban/ → házaimban``: the base form, its endings, the word.
+
+    A prefix (notation ``el+``) goes before the base: /el+ hoz +hat +om/ → elhozhatom.
+    """
     if not steps:
         return ""
-    parts = [steps[0].form.rstrip("-")] + [s.notation for s in steps[1:] if s.notation]
+    rest = [s.notation for s in steps[1:] if s.notation]
+    lead = [n for n in rest if n.endswith("+") and len(n) > 1]
+    parts = lead + [steps[0].form.rstrip("-")] + [n for n in rest if n not in lead]
     return f"/{' '.join(parts)}/ → {steps[-1].form}"
 
 
@@ -241,6 +250,8 @@ def _base_from_candidates(p: Parsed, lang: Language, fst: Morphology) -> tuple[s
     """A base form for a lemma that does not generate one (kez → kéz), confirmed by the analyser."""
     if not lang.base_candidates:
         return None
+    if any(parse(a, lang).head == p.head for a, _ in fst.analyse(p.lemma)):
+        return None            # the lemma is a word itself (befejez, not *befejéz): keep its stem
     for cand in lang.base_candidates(p.lemma):
         for a, _ in fst.analyse(cand):
             pc = parse(a, lang)

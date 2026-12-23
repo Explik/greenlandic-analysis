@@ -100,24 +100,42 @@ _BAD = re.compile(r"[#@]")
 class ApertiumMorph:
     """Analyser + generator pair with the ``analyse`` / ``generate`` interface of ``KalFST``."""
 
-    def __init__(self, analyser: AttFST, generator: AttFST, like: dict[str, str] | None = None):
+    def __init__(self, analyser: AttFST, generator: AttFST, like: dict[str, str] | None = None,
+                 preverbs: tuple[str, ...] = (), verb_tag: str = "<vblex>"):
         self.analyser = analyser
         self.generator = generator
         # lemma -> donor lemma whose paradigm it follows, for a lemma the dictionary inflects wrongly
         # (Hungarian kedd -> tett): its own readings are dropped and the donor's are used, respelled
         self.like = dict(like or {})
+        # prefixes written onto a verb (Hungarian el-, meg-): a verb the dictionary lacks with one
+        # (elhoz) is read and generated as the prefix on the verb it has (hoz)
+        self.preverbs = tuple(sorted(preverbs, key=len, reverse=True))
+        self.verb_tag = verb_tag
 
     @classmethod
-    def load(cls, model_dir: str | Path, like: dict[str, str] | None = None) -> "ApertiumMorph":
+    def load(cls, model_dir: str | Path, like: dict[str, str] | None = None,
+             preverbs: tuple[str, ...] = ()) -> "ApertiumMorph":
         d = Path(model_dir)
-        return cls(AttFST(d / "analyser.att.gz"), AttFST(d / "generator.att.gz"), like)
+        return cls(AttFST(d / "analyser.att.gz"), AttFST(d / "generator.att.gz"), like, preverbs)
 
-    def _lookup(self, word: str) -> list[str]:
+    def _preverb(self, word: str) -> list[str]:
+        """Readings of ``word`` as a preverb on a verb the dictionary has: elhozhatom → elhoz<vblex>…"""
+        for p in self.preverbs:
+            if word.startswith(p) and len(word) > len(p) + 1:
+                found = [p + r for r in self._lookup(word[len(p):], preverbs=False)
+                         if "<" in r and r[r.index("<"):].startswith(self.verb_tag)]
+                if found:
+                    return found
+        return []
+
+    def _lookup(self, word: str, preverbs: bool = True) -> list[str]:
         results = [r for r in self.analyser.lookup(word) if r.split("<", 1)[0] not in self.like]
         for lemma, donor in self.like.items():
             if word.startswith(lemma):
                 results += [lemma + r[len(donor):] for r in self.analyser.lookup(donor + word[len(lemma):])
                             if r.startswith(donor + "<")]
+        if not results and preverbs:
+            results = self._preverb(word)
         return results
 
     def analyse(self, word: str) -> list[tuple[str, float]]:
@@ -137,4 +155,9 @@ class ApertiumMorph:
                     if f.startswith(donor)]
         # "~" marks a form the post-generator would adjust (Hungarian a/az): keep the plain form
         forms = (f.replace("~", "") for f in self.generator.lookup(analysis) if f and not _BAD.search(f))
-        return list(dict.fromkeys(f for f in forms if f))
+        forms = list(dict.fromkeys(f for f in forms if f))
+        if not forms and self.verb_tag in analysis:
+            p = next((p for p in self.preverbs if lemma.startswith(p) and len(lemma) > len(p) + 1), None)
+            if p:
+                forms = [p + f for f in self.generate(analysis[len(p):])]
+        return forms

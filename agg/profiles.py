@@ -59,6 +59,7 @@ class Language:
     engine: str = "apertium"                        # "apertium" or "giella" (the GiellaLT Greenlandic transducers)
     summary: Callable | None = None                 # steps -> learner line, in place of build.notation
     like: dict[str, str] = field(default_factory=dict)  # lemma -> donor whose paradigm it follows (kedd -> tett)
+    preverbs: tuple[str, ...] = ()                  # verb prefixes the analyser may lack on a verb (el-hoz)
 
     @property
     def model_dir(self) -> Path:
@@ -104,9 +105,12 @@ HUN_GLOSSES = {
     "comp": "comparative: -er", "pot": "potential: can, may (-hat/-het)",
     "past": "past tense", "cond": "conditional: would", "subj": "subjunctive / imperative",
     "imp": "imperative", "inf": "infinitive: to …",
-    "der_l": "verb-forming suffix: makes a verb of the noun (ebéd lunch → ebédel have lunch)", "def": "definite conjugation (a definite object)",
-    "p1": "1st person", "p2": "2nd person", "p3": "3rd person",
+    "der_l": "verb-forming suffix: makes a verb of the noun (ebéd lunch → ebédel have lunch)",
+    "cmp": "compound: a second word joined on (barát friend + nő woman → barátnő girlfriend)", "def": "definite conjugation (a definite object)",
+    "p1": "1st person", "p2": "2nd person", "p3": "3rd person", "sg": "singular",
 }
+
+HUN_GLOSSES.update({f"prv_{p}": f"preverb {p}-: {m}" for p, m in hun.PREVERBS.items()})
 
 HUNGARIAN = Language(
     code="hun",
@@ -130,6 +134,7 @@ HUNGARIAN = Language(
     adjust=hun.adjust,
     derive=hun.derive,
     like=hun.LIKE,
+    preverbs=tuple(hun.PREVERBS),
     vowels=frozenset(hun.VOWELS),
     note="Forms are checked with the Hungarian Hunspell dictionary; Apertium's Hungarian "
          "paradigms give some wrong forms (e.g. *botkal* for *bottal*).",

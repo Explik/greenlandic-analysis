@@ -279,3 +279,44 @@ def test_verb_in_l_untouched_without_a_noun_or_with_the_wrong_linking_vowel():
     gen = NounMorph({"figyel<vblex><inf>": ["figyelni"], "számel<vblex><inf>": ["számelni"]}, {"szám"})
     assert notation(build_up("figyel<vblex><inf>", HUNGARIAN, gen, word="figyelni")) == "/figyel +ni/ → figyelni"
     assert notation(build_up("számel<vblex><inf>", HUNGARIAN, gen, word="számelni")) == "/számel +ni/ → számelni"
+
+
+class WordMorph(FakeMorph):
+    """Generates from a table and reads each listed word as the given analysis."""
+    def __init__(self, table, words):
+        super().__init__(table)
+        self.words = words
+
+    def analyse(self, word):
+        return [(self.words[word], 0.0)] if word in self.words else []
+
+
+def test_preverb_verb_starts_from_the_bare_verb():
+    from agg.build import notation
+    gen = WordMorph({
+        "elhoz<vblex><pri><p3><sg>": ["elhoz"],
+        "elhoz<vblex><pot>": ["elhozhat"],
+        "elhoz<vblex><pot><px1sg>": ["elhozhatom"],
+    }, {"hoz": "hoz<vblex><pri><p3><sg>"})
+    steps = build_up("elhoz<vblex><pot><px1sg>", HUNGARIAN, gen, word="elhozhatom")
+    assert [s.form for s in steps] == ["hoz-", "elhoz-", "elhozhat", "elhozhatom"]
+    assert notation(steps) == "/el+ hoz +hat +om/ → elhozhatom"
+    assert steps[1].ending == "el-" and steps[1].gloss == "preverb el-: away, off"
+    assert steps[3].tags_added == ["<p1>", "<sg>", "<def>"]      # not "my"
+
+
+def test_not_a_preverb_verb():
+    from agg.build import notation
+    gen = WordMorph({"felejt<vblex><pri><p3><sg>": ["felejt"]}, {"ejt": "ejt<vblex><pri><p3><sg>"})
+    assert notation(build_up("felejt<vblex><pri><p3><sg>", HUNGARIAN, gen, word="felejt")) == "/felejt/ → felejt"
+
+
+def test_compound_noun_starts_from_its_first_word():
+    from agg.build import notation
+    nouns = {w: f"{w}<n><sg><nom>" for w in ("barát", "nő", "tan", "ár", "szer", "elem")}
+    gen = WordMorph({f"{w}<n><sg><nom>": [w] for w in ("barátnő", "tanár", "szerelem")}, nouns)
+    steps = build_up("barátnő<n><sg><nom>", HUNGARIAN, gen, word="barátnő")
+    assert notation(steps) == "/barát +nő/ → barátnő"
+    assert steps[1].tags_added == ["<cmp>"]
+    assert notation(build_up("tanár<n><sg><nom>", HUNGARIAN, gen, word="tanár")) == "/tanár/ → tanár"
+    assert notation(build_up("szerelem<n><sg><nom>", HUNGARIAN, gen, word="szerelem")) == "/szerelem/ → szerelem"

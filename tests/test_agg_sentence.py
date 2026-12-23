@@ -56,7 +56,9 @@ def test_markdown_lists_every_word():
     words[0].steps[1].translation = "in the house"
     words[1].steps[0].translation = "xyz!"
     md = S.to_markdown(S.SentenceResult("házban xyz", words, "in the house xyz"), HUNGARIAN)
-    assert md.splitlines()[:3] == ["# házban xyz", "", "*in the house xyz*"]
+    assert md.splitlines()[:3] == ["**házban xyz**", "", "*in the house xyz*"]
+    assert md.splitlines()[4] == "/ház +ban/ → házban"   # no heading per word
+    assert "\n#" not in md and "**1." not in md
     assert "/ház +ban/ → házban" in md
     assert "- házban = in the house" in md
     assert "xyz: not in the Hungarian dictionary (xyz!)" in md
@@ -98,7 +100,7 @@ def test_page_runs_for_each_language(monkeypatch):
         overview = at.dataframe[0].value
         assert set(overview["Word"]) == expected[code]
         md = at.code[-1].value
-        assert md.startswith("# ") and "/ → " in md
+        assert md.startswith("**") and "/ → " in md
     assert "/бай +цгаа +на + уу/ → байцгаана уу" not in at.code[-1].value   # Georgian now
     at.selectbox(key="sa-lang").select("khk").run()
     assert "/бай +цгаа +на + уу/ → байцгаана уу" in at.code[-1].value

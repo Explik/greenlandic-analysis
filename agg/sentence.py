@@ -173,10 +173,10 @@ def word_lines(w: WordResult, lang: Language, meanings: list[str] | None = None)
 def to_markdown(result: SentenceResult, lang: Language,
                 meanings: list[list[str] | None] | None = None) -> str:
     """The whole sentence for a learner: its translation, then every word's breakdown."""
-    lines = [f"# {result.sentence}", ""]
+    lines = [f"**{result.sentence}**", ""]
     if result.translation:
         lines += [f"*{result.translation}*", ""]
     for i, w in enumerate(result.words):
         m = meanings[i] if meanings else None
-        lines += [f"## {i + 1}. {w.token}", "", *word_lines(w, lang, m), ""]
+        lines += [*word_lines(w, lang, m), ""]
     return "\n".join(lines).rstrip() + "\n"

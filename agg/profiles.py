@@ -141,10 +141,11 @@ _khk_noun = [
     slot("case", _KHK_CASES, "nom"),
     slot("possessor", "refl px px1sg px2sg px3sg px1pl px2pl px3pl"),
 ]
-# The patched apertium-khk in vendor/apertium-khk has the cooperative (-цгаа-) as its only
-# voice suffix: causative, passive and reciprocal are not in the transducer. The intensive -чих-
-# is its only other verb-to-verb suffix.
+# The patched apertium-khk in vendor/apertium-khk has the passive (-гд-) and the cooperative
+# (-цгаа-) as its voice suffixes: causative and reciprocal are not in the transducer. The
+# intensive -чих- is its only other verb-to-verb suffix.
 _khk_verb = [
+    slot("pass", "pass"),
     slot("intens", "intens"),
     slot("coop", "coop"),
     slot("neg", "neg", anchor=True),     # fused with the past (яв +аагүй); the present-future is
@@ -158,7 +159,7 @@ KHK_GLOSSES = {
     "pl": "plural", "acc": "accusative (object)", "gen": "genitive: of", "dat": "dative-locative: to, at, in",
     "abl": "ablative: from", "ins": "instrumental: with, by", "com": "comitative: together with",
     "dir": "directive: towards", "refl": "reflexive possessive: one's own", "px": "-х: the one of … (mine, yours)",
-    "coop": "cooperative: (several) together", "intens": "intensive -чих-: do completely, go ahead and do", "neg": "negation", "inf": "infinitive -х (present-future)",
+    "coop": "cooperative: (several) together", "pass": "passive -гд-: be done (хаа- close → хаагд- be closed)", "intens": "intensive -чих-: do completely, go ahead and do", "neg": "negation", "inf": "infinitive -х (present-future)",
     "past": "past tense", "past_def": "definite past: did (just now, for certain)", "aor": "present-future", "evid": "evidential past", "hab": "habitual",
     "imp": "imperative", "sug": "suggestive: why don't you", "vol": "voluntative: let's",
     "gna": "converb: and, -ing", "gna_cnd": "conditional converb: if", "gna_imp": "imperfective converb: while",
@@ -185,7 +186,7 @@ MONGOLIAN = Language(
         "n": ["number", "case", "possessor"],
         "np": ["number", "case", "possessor"],
         "adj": ["number", "case", "possessor"],
-        "v": ["intens", "coop", "neg", "form", "case"],
+        "v": ["pass", "intens", "coop", "neg", "form", "case"],
         "adv": ["case"],
     },
     glosses=KHK_GLOSSES,

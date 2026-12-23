@@ -54,6 +54,12 @@ with `khk.patch` applied and the stems of `extra.lexc` added.
   after л and р: *тусалж*, *судалж*, *хөдөлж*, *амарч*, *мэдэрч* (were *туслаж*, *судлаж*, *амраж* …). After
   other consonants it stays on the cluster, with its vowel: *дамнаж*, *ихсэж*, *шархдаж*. The markers
   `{Жо}` and `{Жк}` (zero on the surface) let two twol rules check the stem's last letter.
+* **Passive ‑гд‑** (`<pass>`, "be done"), missing upstream, on every transitive verb, followed by the
+  endings of a cluster stem: *хаагдсан*, *хаагдана*, *авагдсан*, *үзэгдсэн*, *бичигдсэн*, *баригдсан*,
+  *идэгдсэн*, *таслагдсан*. Its linking vowel is the inserted {а}; two twol contexts add it after an
+  и/я stem (*идэгд‑*, *ялагд‑*) and let the и after a palatal (*бичигд‑*) pass harmony on to the next
+  ending. It agrees with 32 of the 33 passives `extra.lexc` lists whole, which stay as readings of
+  their own (*ашиглагд<v><iv>*).
 * **Instrumental of hidden‑н nouns** has no н: *нараар*, *шүдээр*, *алгаар* (were *нарнаар* …).
 * **The infinitive before a case ending** keeps its vowel after a consonant stem: *явахаас*,
   *үзэхийг*, *болохоос* (were *явхаас*, *үзхийг* …).

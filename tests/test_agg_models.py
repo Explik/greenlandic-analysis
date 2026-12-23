@@ -256,6 +256,19 @@ def test_mongolian_patched_forms():
     assert [s.form for s in steps] == ["тус", "тусал-", "тусалж"] and "verb-forming" in steps[1].gloss
     assert m.analyse("туслаж") == [] and m.generate("даман<v><iv><gna>") == ["дамнаж"]
     assert m.generate("ихэс<v><iv><gna>") == ["ихсэж"] and m.generate("ал<v><tv><gna>") == ["алж"]
+    # the passive -гд- of a transitive verb is a stem before the ending, like the cooperative
+    for word, expected in [("хаагдсан", "/хаа +гд +сан/ → хаагдсан"), ("хаагдана", "/хаа +гд +ана/ → хаагдана"),
+                           ("бичигдсэн", "/бич +игд +сэн/ → бичигдсэн"), ("идэгдсэн", "/ид +эгд +сэн/ → идэгдсэн"),
+                           ("авагдсан", "/ав +агд +сан/ → авагдсан"), ("хаагдаагүй", "/хаа +гд +аагүй/ → хаагдаагүй"),
+                           ("ашиглагдсан", "/ашиг +ла +гд +сан/ → ашиглагдсан")]:
+        analysis = next(a for a, _ in m.analyse(word) if "<pass>" in a)
+        assert lang.summary(build_up(analysis, lang, m, word=word)) == expected
+    steps = build_up(next(a for a, _ in m.analyse("хаагдсан") if a.endswith("<past>")), lang, m, word="хаагдсан")
+    assert [s.form for s in steps] == ["хаа-", "хаагд-", "хаагдсан"] and "passive" in steps[1].gloss
+    for analysis, form in [("барь<v><tv><pass><past>", "баригдсан"), ("үз<v><tv><pass><past>", "үзэгдсэн"),
+                           ("хаа<v><tv><pass><ger><nom>", "хаагдах"), ("мэд<v><tv><pass><aor>", "мэдэгдэнэ")]:
+        assert m.generate(analysis) == [form]
+    assert m.generate("яв<v><iv><pass><past>") == []     # intransitive verbs have no passive
     # the directive written together with its noun is read, and built up in the standard spelling
     for word, analysis in [("ажилруу", "ажил<n><dir>"), ("гэрлүү", "гэр<n><dir>"), ("эндрүү", "энд<adv><dir>")]:
         assert [a for a, _ in m.analyse(word)] == [analysis]

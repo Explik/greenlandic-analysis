@@ -1,5 +1,5 @@
 diff --git a/apertium-khk.khk.lexc b/apertium-khk.khk.lexc
-index 1d50b16..570b2a3 100644
+index 1d50b16..b1a660b 100644
 --- a/apertium-khk.khk.lexc
 +++ b/apertium-khk.khk.lexc
 @@ -68,6 +68,7 @@ Multichar_Symbols
@@ -103,7 +103,7 @@ index 1d50b16..570b2a3 100644
  
  LEXICON PrnInfl
  
-@@ -340,40 +373,126 @@ LEXICON NP-TOP
+@@ -340,40 +373,129 @@ LEXICON NP-TOP
  
  LEXICON Vinfl-Common
  
@@ -185,6 +185,7 @@ index 1d50b16..570b2a3 100644
  
 -%<v%>%<tv%>: Vinfl-Common ;
 +%<v%>%<tv%>: Vinfl-Voice ;
++%<v%>%<tv%>%<pass%>:%>%{а%}гд Vinfl-Voice-CC ;   ! passive: хаагд-, бичигд-, авагд- (a cluster stem: хаагдана, хаагдсан)
  
  LEXICON Vinfl-IV
  
@@ -202,6 +203,7 @@ index 1d50b16..570b2a3 100644
 +LEXICON Vinfl-TV-CC
 +
 +%<v%>%<tv%>: Vinfl-Voice-CC ;
++%<v%>%<tv%>%<pass%>:%>%{а%}гд Vinfl-Voice-CC ;   ! худалдагд-
 +
 +LEXICON Vinfl-IV-CC
 +
@@ -222,6 +224,7 @@ index 1d50b16..570b2a3 100644
 +LEXICON Vinfl-TV-V
 +
 +%<v%>%<tv%>: Vinfl-V-Cluster ;
++%<v%>%<tv%>%<pass%>:%>%{а%}гд Vinfl-Voice-CC ;   ! on the cluster: таслагд-, судлагд-
 +
 +LEXICON Vinfl-IV-V
 +
@@ -245,7 +248,7 @@ index 1d50b16..570b2a3 100644
  
  LEXICON Pronouns
  
-@@ -495,6 +614,14 @@ LEXICON Adv
+@@ -495,6 +617,14 @@ LEXICON Adv
  
  %<adv%>: # ;
  
@@ -260,7 +263,7 @@ index 1d50b16..570b2a3 100644
  
  LEXICON Nouns
  
-@@ -833,33 +960,35 @@ LEXICON Verbs
+@@ -833,33 +963,35 @@ LEXICON Verbs
  тэг:тэг Vinfl-IV ; ! "do such"
  ингэ:ингэ Vinfl-IV ; ! "do thus" ! FIXME: with э?
  барь:барь Vinfl-TV ; ! "grab"
@@ -303,7 +306,7 @@ index 1d50b16..570b2a3 100644
  сонго:сонго Vinfl-TV ; ! "choose"
  ойлго:ойлго Vinfl-TV ; ! "understand"
  бүтээ:бүтээ Vinfl-TV ; ! "create"  ! Use/MT
-@@ -867,8 +996,8 @@ LEXICON Verbs
+@@ -867,8 +999,8 @@ LEXICON Verbs
  мэд:мэд Vinfl-TV ; ! "know"
  хэмээ:хэмээ Vinfl-TV ; ! "say (literary)"
  суу:суу Vinfl-IV ; ! "sit"
@@ -314,7 +317,7 @@ index 1d50b16..570b2a3 100644
  бий% бол:бий% бол Vinfl-IV ; ! "come into being"
  хуур:хуур Vinfl-TV ; ! "fry"
  хорь:хорь Vinfl-TV ; ! "suppress"
-@@ -911,9 +1040,9 @@ LEXICON Verbs
+@@ -911,9 +1043,9 @@ LEXICON Verbs
  уйл:уйл Vinfl-IV ; ! "cry"
  оль:оль Vinfl-TV ; ! "gore"
  уль:уль Vinfl-IV ; ! "yawn, wail, moan"
@@ -327,7 +330,7 @@ index 1d50b16..570b2a3 100644
  сэргийлэх:сэргийл Vinfl-IV ; ! "be cautious, guard against, prevent"
  асуу:асуу Vinfl-TV ; ! "ask"
  
-@@ -965,6 +1094,12 @@ LEXICON Postadverbs
+@@ -965,6 +1097,12 @@ LEXICON Postadverbs
  
  LEXICON Adverbs
  
@@ -340,7 +343,7 @@ index 1d50b16..570b2a3 100644
  сайн:сайн Adv ; ! "well"
  их:их Adv ; ! "very"
  тун:тун Adv ; ! "very"
-@@ -1045,6 +1180,10 @@ LEXICON Particles
+@@ -1045,6 +1183,10 @@ LEXICON Particles
  
  бүү%<imp%>%<neg%>:бүү # ;   ! negative imperative particle ≈ "don't ___ !"
  шүү%<mod_ass%>:шүү # ;      ! assertive modal particle
@@ -352,7 +355,7 @@ index 1d50b16..570b2a3 100644
  LEXICON ProperNouns
  
 diff --git a/apertium-khk.khk.twol b/apertium-khk.khk.twol
-index cb36110..f50b071 100644
+index cb36110..6f5aba2 100644
 --- a/apertium-khk.khk.twol
 +++ b/apertium-khk.khk.twol
 @@ -7,7 +7,11 @@ Alphabet
@@ -455,7 +458,7 @@ index cb36110..f50b071 100644
              .#. :NonVow* :и [ :NonVow* :NonVow ]/[ :0 | %  ] _ ;
  
  "{У} vowel harmony 2"
-@@ -271,15 +301,18 @@ Vx:0 <=> :NonVow _ %>: (%{г%}:) %{I%}: ;
+@@ -271,15 +301,19 @@ Vx:0 <=> :NonVow _ %>: (%{г%}:) %{I%}: ;
  !         matched ;
  
  "inserted {а} and its harmony"
@@ -463,6 +466,7 @@ index cb36110..f50b071 100644
 -             :Vx [ :NonVow* :Sonorant ]/:0 _ [ [ :Sonorant - :г ] :NonVow* ]/:0 [ :Vow | .#. ] ;
 -             :Vx [ :NonVow* :Cons ]/:0 _ [ :н :д ]/:0 .#. ;
 +%{а%}:Vy <=> :Vx [ :NonVow* :NonVow ]/[ :0 | %{И%}: ] _ [ :Sonorant | :х ] [ :NonVow/:0 | .#. | %  | %+: ] ;
++             :Vx [ :NonVow* ]/:0 %{а%}:и :г :д %>: (:NonVow) _ ;   ! баригдсан: the passive's и is transparent
 +             :Vx [ :NonVow* :NonVow ]/[ :0 | %{И%}: ] _ :х %>: ;     ! явахаас, үзэхийг (the infinitive before a case ending)
 +             :Vx [ :NonVow* :Sonorant ]/[ :0 | %{И%}: ] _ [ [ :Sonorant - :г ] :NonVow* ]/:0 [ :Vow | .#. ] ;
 +             :Vx [ :NonVow* :Cons ]/[ :0 | %{И%}: ] _ [ :н :д ]/:0 .#. ;
@@ -480,17 +484,19 @@ index cb36110..f50b071 100644
           except
               [ :Vow :л ]/:0 _ [ :л :Vow ]/:0 ;   ! өгүүллийг
               [ :Vow [ [ :Sonorant - :Nasal ] (:ь) ] ]/:0 _ [ %{Ж%}: ]/:0 .#. ;    ! ирж, явч
-@@ -300,7 +333,8 @@ Vx:0 <=> :NonVow _ %>: (%{г%}:) %{I%}: ;
+@@ -300,7 +334,10 @@ Vx:0 <=> :NonVow _ %>: (%{г%}:) %{I%}: ;
           matched ;
  
  "{а} vowel harmony for Y cons"
 -%{а%}:Vy <=> .#. (:NonVow) :Vx [ [ :NonVow - Y: ]* [ :NonVow - Y: ] ]/:0 _ [ :Sonorant | :х | :ж ] (:NonVow/:0) [ .#. | %  | :Vow ] ;
 +%{а%}:Vy <=> .#. (:NonVow) :Vx [ [ :NonVow - Y: ]* [ :NonVow - Y: ] ]/[ :0 | %{И%}: ] _ [ :Sonorant | :х | :ж ] (:NonVow/:0) [ .#. | %  | :Vow ] ;
++             .#. (:NonVow) :Vx [ :NonVow* ]/:0 %{а%}:и :г :д %>: (:NonVow) _ ;   ! бичигдсэн
++             .#. (:NonVow) :Vx [ [ :NonVow - Y: ]* [ :NonVow - Y: ] ]/[ :0 | %{И%}: ] _ :г :д %>: ;   ! the passive: идэгд-, ялагд-
 +             .#. (:NonVow) :Vx [ [ :NonVow - Y: ]* [ :NonVow - Y: ] ]/[ :0 | %{И%}: ] _ :х %>: ;   ! явахаас, ирэхээс
                    ! идэж
               !.#. (:NonVow) :Vx [ [ :NonVow - Y: ] ( [ :NonVow - Y: ] ) ]/:0 _ [ :д | :в | :н | :л | :г ] .#. ;
           except
-@@ -309,7 +343,7 @@ Vx:0 <=> :NonVow _ %>: (%{г%}:) %{I%}: ;
+@@ -309,7 +346,7 @@ Vx:0 <=> :NonVow _ %>: (%{г%}:) %{I%}: ;
               !ь:/[ :0 - ь:0 ] _ х: ;
               ь:/[ :0 - ь:0 ] _ [ х: | н: | в: ] ;
               [ :Vow | %{а%}: ] [ :л | :Nasal | :Y | :р ]/:0 _ :д ;
@@ -499,7 +505,7 @@ index cb36110..f50b071 100644
               :NonVow _ :л [ :Vow | %{а%}: ] ;
               :Vow :й :0* _ ;             ! хийх, хийж
           where Vx in ( я е ю ё и )
-@@ -381,3 +415,11 @@ Vx:0 <=> :NonVow _ %>: (%{г%}:) %{I%}: ;
+@@ -381,3 +418,11 @@ Vx:0 <=> :NonVow _ %>: (%{г%}:) %{I%}: ;
  
  "{Н} deletes in dative after diphthongs"
  %{Н%}:0 <=> :Vow :й %>: %{а%}: _ д ;

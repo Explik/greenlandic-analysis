@@ -5,9 +5,10 @@ import re
 
 COOP = "<coop>"
 INTENS = "<intens>"
+PASS = "<pass>"
 _COOP_SUFFIX = re.compile(r"цг[аэоө]{2}")
 # Suffixes that make a verb stem of a verb stem, shown as a stem of their own before the ending
-_STEM_SUFFIXES = {COOP: _COOP_SUFFIX, INTENS: re.compile(r"чих")}
+_STEM_SUFFIXES = {PASS: re.compile(r"[аэоөи]?гд"), COOP: _COOP_SUFFIX, INTENS: re.compile(r"чих")}
 
 
 def coop_stem(lemma: str, form: str, suffix: re.Pattern = _COOP_SUFFIX) -> str | None:
@@ -242,11 +243,13 @@ def _negative_on_infinitive(steps: list) -> list:
 
 
 def _coop_first(steps: list) -> list:
-    """Verbs: the cooperative -цгаа- and the intensive -чих- come before the tense ending.
+    """Verbs: the passive -гд-, the cooperative -цгаа- and the intensive -чих- come before the
+    tense ending.
 
     The finite ending is an anchor, so it is added first (бай- → байна → байцгаана), which
     would read /бай +на ±цгаана/. The cooperative stem is shown instead:
-    бай- → байцгаа- (+цгаа) → байцгаана (+на); likewise бос- → босчих- (+чих) → босчихов (+ов).
+    бай- → байцгаа- (+цгаа) → байцгаана (+на); likewise бос- → босчих- (+чих) → босчихов (+ов)
+    and хаа- → хаагд- (+гд) → хаагдсан (+сан).
     """
     from .build import Step   # build imports profiles, which imports this module
 

@@ -160,6 +160,17 @@ class SentenceResult:
     translation: str | None = None
 
 
+def bold_word(line: str) -> str:
+    """``/szeret +nél/ → **szeretnél**``; a word with no breakdown is just ``**együtt**``."""
+    breakdown, arrow, word = line.rpartition("/ → ")
+    if not arrow or not breakdown.startswith("/"):
+        return line
+    base = breakdown[1:]
+    if " " not in base and base.casefold() == word.casefold():
+        return f"**{word}**"
+    return f"{breakdown}{arrow}**{word}**"
+
+
 def word_lines(w: WordResult, lang: Language, meanings: list[str] | None = None) -> list[str]:
     if w.status == STATUS_UNKNOWN:
         m = (meanings or [w.final.translation or ""])[0]
@@ -167,7 +178,8 @@ def word_lines(w: WordResult, lang: Language, meanings: list[str] | None = None)
     if w.status == STATUS_UNSUPPORTED:
         m = (meanings or [w.final.translation or ""])[0]
         return [f"{w.token}: {w.analysis}, not broken down" + (f" ({m})" if m else "")]
-    return learner_lines(w.steps, lang, meanings, w.contrast)
+    lines = learner_lines(w.steps, lang, meanings, w.contrast)
+    return [bold_word(lines[0]), *lines[1:]]
 
 
 def to_markdown(result: SentenceResult, lang: Language,

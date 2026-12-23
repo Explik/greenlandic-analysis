@@ -57,13 +57,19 @@ def test_markdown_lists_every_word():
     words[1].steps[0].translation = "xyz!"
     md = S.to_markdown(S.SentenceResult("házban xyz", words, "in the house xyz"), HUNGARIAN)
     assert md.splitlines()[:3] == ["**házban xyz**", "", "*in the house xyz*"]
-    assert md.splitlines()[4] == "/ház +ban/ → házban"   # no heading per word
+    assert md.splitlines()[4] == "/ház +ban/ → **házban**"   # no heading per word, the word bold
     assert "\n#" not in md and "**1." not in md
-    assert "/ház +ban/ → házban" in md
     assert "- házban = in the house" in md
     assert "xyz: not in the Hungarian dictionary (xyz!)" in md
     # an edited table overrides the translations
     assert "- házban = inside" in S.to_markdown(S.SentenceResult("házban", words[:1]), HUNGARIAN, [["", "inside"]])
+
+
+def test_markdown_word_without_breakdown_has_no_slashes():
+    assert S.bold_word("/szeret +nél/ → szeretnél") == "/szeret +nél/ → **szeretnél**"
+    assert S.bold_word("/együtt/ → együtt") == "**együtt**"
+    assert S.bold_word("/ateq/ → ateqarpoq") == "/ateq/ → **ateqarpoq**"   # the stem still says something
+    assert S.bold_word("/бай +цгаа +на + уу/ → байцгаана уу") == "/бай +цгаа +на + уу/ → **байцгаана уу**"
 
 
 def test_translate_sentence_falls_back_to_the_llm():
@@ -100,10 +106,10 @@ def test_page_runs_for_each_language(monkeypatch):
         overview = at.dataframe[0].value
         assert set(overview["Word"]) == expected[code]
         md = at.code[-1].value
-        assert md.startswith("**") and "/ → " in md
-    assert "/бай +цгаа +на + уу/ → байцгаана уу" not in at.code[-1].value   # Georgian now
+        assert md.startswith("**") and "/ → **" in md
+    assert "/бай +цгаа +на + уу/ → **байцгаана уу**" not in at.code[-1].value   # Georgian now
     at.selectbox(key="sa-lang").select("khk").run()
-    assert "/бай +цгаа +на + уу/ → байцгаана уу" in at.code[-1].value
+    assert "/бай +цгаа +на + уу/ → **байцгаана уу**" in at.code[-1].value
     assert "Positive, for contrast" in at.code[-1].value or "Negative, for contrast" in at.code[-1].value
 
 
@@ -124,4 +130,4 @@ def test_page_marks_unknown_words_and_switches_readings(monkeypatch):
     assert radio.value == 1                       # the nominative, which rebuilds და
     radio.set_value(0).run()
     assert not at.exception
-    assert "/და +ვ/ → დავ" in at.code[-1].value
+    assert "/და +ვ/ → **დავ**" in at.code[-1].value
